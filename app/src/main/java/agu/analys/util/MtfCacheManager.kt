@@ -3,6 +3,7 @@ package agu.analys.util
 import agu.analys.model.CandleBar
 import agu.analys.model.Timeframe
 import agu.analys.service.IndodaxMarketService
+import agu.analys.service.IndodaxRateGate
 import agu.analys.service.TokocryptoMarketService
 import agu.analys.service.TokocryptoRateGate
 import kotlinx.coroutines.*
@@ -164,7 +165,7 @@ object MtfCacheManager {
             while (isActive) {
                 // Host ditutup 429: berputar tiap 1,5 detik hanya membuang CPU. Tunggu
                 // sampai jeda selesai, lalu lanjutkan.
-                if (activeExchange != "INDODAX" && gateClosed()) {
+                if (gateClosedFor(activeExchange)) {
                     delay(5_000L)
                     continue
                 }
@@ -213,7 +214,7 @@ object MtfCacheManager {
             if (!scope.isActive) break
             // Host ditutup 429: mengiterasi 5 timeframe hanya menghasilkan 5 kegagalan
             // beruntun. Berhenti, biarkan gerbang yang menentukan kapan boleh mencoba lagi.
-            if (!exchange.equals("INDODAX", true) && gateClosed()) break
+            if (gateClosedFor(exchange)) break
             val currentCandles = getCachedCandles(norm, tf, exchange)
             if (!isCacheValid(tf, currentCandles)) {
                 updateStatus(norm, tf, if (currentCandles?.isNotEmpty() == true) MtfStatus.UPDATING else MtfStatus.SYNCING, exchange)
@@ -224,8 +225,14 @@ object MtfCacheManager {
         }
     }
 
-    private fun gateClosed(): Boolean =
-        TokocryptoRateGate.shouldBlock(System.currentTimeMillis())
+    private fun gateClosedFor(exchange: String): Boolean {
+        val now = System.currentTimeMillis()
+        return if (exchange.equals("INDODAX", true)) {
+            IndodaxRateGate.shouldBlock(now)
+        } else {
+            TokocryptoRateGate.shouldBlock(now)
+        }
+    }
 
     private suspend fun safeFetch(symbol: String, tf: Timeframe, exchange: String, isTier1: Boolean) {
         val norm = symbol.trim().uppercase()
@@ -247,14 +254,21 @@ object MtfCacheManager {
 
         // Fetch exclusively from respective market data service
         val toko = !exchange.equals("INDODAX", true)
+        if (gateClosedFor(exchange)) {
+            val existing = getCachedCandles(norm, tf, exchange)
+            if (existing.isNullOrEmpty()) {
+                updateStatus(norm, tf, MtfStatus.ERROR, exchange)
+            }
+            return
+        }
         var fetched = if (!toko) {
             val res = IndodaxMarketService.fetchCandles(norm, tf, limit = limit)
-            if (res.isEmpty() && (norm.contains("_") || norm.contains("/"))) {
+            if (res.isEmpty() && (norm.contains("_") || norm.contains("/")) && !gateClosedFor(exchange)) {
                 IndodaxMarketService.fetchCandles(norm.replace("/", "").replace("_", ""), tf, limit = limit)
             } else res
         } else {
             val res = TokocryptoMarketService.fetchCandles(norm, tf, limit = limit)
-            if (res.isEmpty() && (norm.contains("_") || norm.contains("/")) && !gateClosed()) {
+            if (res.isEmpty() && (norm.contains("_") || norm.contains("/")) && !gateClosedFor(exchange)) {
                 TokocryptoMarketService.fetchCandles(norm.replace("/", "").replace("_", ""), tf, limit = limit)
             } else res
         }
@@ -262,7 +276,7 @@ object MtfCacheManager {
         // Quick retry if transient failure occurs during exchange switch.
         // DILEWATI saat gerbang 429 menutup host: percobaan kedua ke host yang sama hanya
         // menambah beban, dan hasilnya pasti kosong lagi.
-        if (fetched.isEmpty() && !(toko && gateClosed())) {
+        if (fetched.isEmpty() && !gateClosedFor(exchange)) {
             delay(200L)
             fetched = if (!toko) {
                 IndodaxMarketService.fetchCandles(norm, tf, limit = limit)

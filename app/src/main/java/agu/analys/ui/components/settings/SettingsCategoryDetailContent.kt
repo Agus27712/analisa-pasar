@@ -87,10 +87,6 @@ fun SettingsCategoryDetailContent(
     onOpenSetupDialog: () -> Unit,
     onRequirePinUnlock: () -> Unit,
     onWipeCredentials: () -> Unit,
-    provider: AiProvider,
-    onProviderChange: (AiProvider) -> Unit,
-    gemini: String,
-    onGeminiChange: (String) -> Unit,
     isNotifyPriceAlertsEnabled: Boolean,
     isNotifyCandidateBuyEnabled: Boolean,
     isNotifyTrailingStopEnabled: Boolean,
@@ -104,11 +100,15 @@ fun SettingsCategoryDetailContent(
     releaseInfo: GitHubReleaseInfo?,
     checkingUpdate: Boolean,
     updateStatus: String?,
-    downloadProgress: Int?
+    downloadProgress: Int?,
+    sweepReport: TradingViewModel.FeedFeeSweepReport? = null,
+    onResetFeesAndSweep: () -> Unit = {},
+    onRunSweep: () -> Unit = {}
 ) {
     val scalpingConfig by viewModel.scalpingRuntimeConfig.collectAsStateWithLifecycle()
     val intradayConfig by viewModel.intradayRuntimeConfig.collectAsStateWithLifecycle()
     val swingConfig by viewModel.swingRuntimeConfig.collectAsStateWithLifecycle()
+    val geminiAutoState by viewModel.geminiAutoTradeState.collectAsStateWithLifecycle()
 
     when (category) {
         SettingsCategory.TRADING -> {
@@ -241,7 +241,11 @@ fun SettingsCategoryDetailContent(
                 onBuyMakerChange = onBuyMakerFeeChange,
                 onBuyTakerChange = onBuyTakerFeeChange,
                 onSellMakerChange = onSellMakerFeeChange,
-                onSellTakerChange = onSellTakerFeeChange
+                onSellTakerChange = onSellTakerFeeChange,
+                selectedSource = selectedSource,
+                hasCustomFees = viewModel.hasCustomTradingFees,
+                sweepReport = sweepReport,
+                onResetToDefaultAndSweep = onResetFeesAndSweep
             )
 
             Spacer(Modifier.height(14.dp))
@@ -355,8 +359,12 @@ fun SettingsCategoryDetailContent(
 
         SettingsCategory.AI_ASSISTANT -> {
             AiAssistantSettings(
-                geminiKey = gemini,
-                onKeyChange = onGeminiChange
+                geminiAutoState = geminiAutoState,
+                onToggleEnabled = { viewModel.setGeminiAutoTradeEnabled(it) },
+                onUpdateConfig = { viewModel.updateGeminiAutoTradeConfig(it) },
+                onTriggerNow = { viewModel.triggerGeminiAutoTradeNow() },
+                onRunSweep = onRunSweep,
+                sweepSummary = sweepReport?.summary
             )
         }
 

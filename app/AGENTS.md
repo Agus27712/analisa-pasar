@@ -1130,3 +1130,28 @@ Penjaga: `SwingEvaluatorGoldenTest` (2), `SwingConfigEnforcementTest` (4, pindai
 wajib ada `config.<field>` di evaluator **dan** `config.copy(<field> = it` di UI),
 `SwingRuntimeConfigTest` (6), `ModeSignalEvaluatorSwingConfigTest` (2),
 `ModeSliderFrameSourceTest` (5).
+
+---
+
+## Gemini Auto-Trade, Firebase AI Logic, & Gerbang 429 Indodax (2026-12-09)
+
+1. **Hanya Firebase AI Logic + App Check — tanpa API key manual.** Semua panggilan Gemini di app
+   (`FirebaseGeminiClient`, `GeminiAiService`, `NewsAiScreenerService`) wajib melalui
+   `Firebase.ai(backend = GenerativeBackend.googleAI())` setelah `configureAppCheck(this, intent)` di
+   `MainActivity.onCreate`. Model utama `gemini-4-hydrogen` dan failover `gemini-3.5-flash-lite`
+   sama-sama wajib memakai `ThinkingLevel.MEDIUM` dan streaming `generateContentStream()`. Jangan
+   mengembalikan input manual `GEMINI_API_KEY` atau `signInAnonymously()`.
+2. **Eksekusi penuh Taker `MARKET` & pembeda biaya kuotasi.** Auto-trade Gemini selalu mengeksekusi
+   order `MARKET` (`useMaker = false`). Perhitungan net & prompt wajib menjaga fakta bursa: pada
+   Tokocrypto `xxx/USDT` fee Maker == Taker (`0,4044%` per sisi), sedangkan Tokocrypto `xxx/IDR` dan
+   Indodax `xxx/IDR` memiliki fee Taker != Maker. Penjaga: `FeeSweepAndTakerMathTest`.
+3. **Batas 1 pair & penandaan Dashboard saja.** `GeminiAutoTradeValidator` menolak multi-pair,
+   lintas bursa (`INDODAX` hanya IDR; `TOKOCRYPTO` USDT/IDR tanpa BIDR), R:R bersih Taker di bawah
+   ambang, dan spread berlebih. Pilihan pair menandai Dashboard lewat
+   `AgentMarketScanProvider.selectPair` tanpa memindah layar ke `DetailCoinScreen`. Penjaga:
+   `GeminiAutoTradeValidatorTest` (4 uji).
+4. **Gerbang 429 kedua bursa.** Selain `TokocryptoRateGate`, jalur Indodax wajib memeriksa
+   `IndodaxRateGate` (`IndodaxMarketService`, `MtfCacheManager`, `LearningTradingEngine`,
+   `AgentMarketScanProvider`, `OrderBookDepthCache`) saat menerima HTTP `429`. Penjaga:
+   `IndodaxRateGateTest` (3 uji).
+

@@ -63,11 +63,18 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
 
     // Hydrate the engine from persisted values before market ticks can be evaluated.
     init {
+        val clearedStaleCustomFee = prefs.sweepAndFixStaleCustomFeeFlag()
         val savedScalpingConfig = prefs.scalpingRuntimeConfig
         engine.scalpingRuntimeConfig = savedScalpingConfig
         engine.strategyMode = prefs.strategyMode
         engine.isScalpingMode = prefs.isScalpingMode
         engine.tradingFees = prefs.tradingFees
+        if (clearedStaleCustomFee) {
+            agu.analys.util.AppLogManager.service(
+                "FeeSweep",
+                "🧹 Flag biaya kustom usang dibersihkan; kembali ke standar ${prefs.marketDataSource.label}."
+            )
+        }
     }
     internal val marketCache = MarketDataCache(application)
     internal val positionStore = SpotPositionStore(application)
@@ -137,12 +144,14 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
         _paperTradeStats.value = agu.analys.engine.scalping.PaperTradeStats.EMPTY
     }
 
-    internal val simCoordinator = SimulationCoordinator(
+    internal val simCoordinator: SimulationCoordinator = SimulationCoordinator(
         store = simulationStore,
         onOrderFilled = { order -> syncSimulationTradeToPositionStore(order) },
         exchangeProvider = { prefs.marketDataSource.name }
-    )
-    internal val realCoordinator = RealTradeCoordinator(
+    ).also { coordinator ->
+        coordinator.setSlippagePct(prefs.scalpingRuntimeConfig.slippagePct)
+    }
+    internal val realCoordinator: RealTradeCoordinator = RealTradeCoordinator(
         scope = viewModelScope,
         prefs = prefs,
         getLatestTick = { symbol -> marketDataCoordinator.dashboardTicks.value[symbol] },
@@ -153,7 +162,7 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
             handleRealTradeExecution(pair, type, price, quantity, tp1, tp2)
         }
     )
-    val orderViewModel = OrderViewModel(
+    val orderViewModel: OrderViewModel = OrderViewModel(
         application = application,
         customSimCoordinator = simCoordinator,
         customRealCoordinator = realCoordinator
@@ -169,7 +178,7 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
         scope = viewModelScope
     )
 
-    internal val marketDataCoordinator = MarketDataCoordinator(
+    internal val marketDataCoordinator: MarketDataCoordinator = MarketDataCoordinator(
         scope = viewModelScope,
         prefs = prefs,
         marketCache = marketCache,
@@ -193,16 +202,37 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
                 candleHigh = lastCandle?.high ?: 0.0,
                 candleLow = lastCandle?.low ?: 0.0
             )
+            runCatching { geminiAutoTradeCoordinator.onPriceTick(symbol, currentEx, price) }
         }
     )
 
-    internal val positionCoordinator = PositionCoordinator(
+    internal val positionCoordinator: PositionCoordinator = PositionCoordinator(
         positionStore = positionStore,
         alertStore = alertStore,
         isRealProvider = { isRealBuyMode.value },
         exchangeProvider = { prefs.marketDataSource.name },
         onPositionChanged = { updateForegroundServiceState() }
     )
+
+    internal val geminiAutoTradeCoordinator: GeminiAutoTradeCoordinator = GeminiAutoTradeCoordinator(
+        appContext = application,
+        scope = viewModelScope,
+        prefs = prefs,
+        positionStore = positionStore,
+        simCoordinator = simCoordinator,
+        realCoordinator = realCoordinator,
+        isRealModeProvider = { orderViewModel.isRealBuyMode.value },
+        dashboardTicksProvider = { marketDataCoordinator.dashboardTicks.value },
+        strategyModeNameProvider = { _strategyMode.value.name },
+        refreshPositionsCallback = { sym ->
+            positionCoordinator.refreshPosition(sym)
+            refreshSpotPosition()
+        }
+    )
+
+    val geminiAutoTradeState: StateFlow<agu.analys.ai.GeminiAutoTradeUiState> =
+        geminiAutoTradeCoordinator.uiState
+    // ═════════════════════════════════════════════════════════════════════════
 
     // ═════════════════════════════════════════════════════════════════════════
     // 3. STATE FLOWS (DELEGATED DIRECTLY TO SPECIALIZED VIEWMODELS)
@@ -498,6 +528,7 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
             agu.analys.bridge.AgentOutputBridge
                 .getInstance(getApplication())
                 .onActiveExchangeChanged(source.name)
+            geminiAutoTradeCoordinator.onExchangeChanged(source.name)
         }
 
         // 3. Muat dynamic symbols Tokocrypto jika beralih ke Tokocrypto
@@ -695,8 +726,70 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
 
     fun updateTradingFees(fees: TradingFeeConfig) {
         settingsViewModel.setTradingFees(fees)
-        _tradingFees.value = fees
-        engine.tradingFees = fees
+        val effective = prefs.tradingFees
+        _tradingFees.value = effective
+        engine.tradingFees = effective
+    }
+
+    val hasCustomTradingFees: Boolean
+        get() = prefs.hasCustomTradingFees
+
+    fun resetTradingFeesToDefault(): TradingFeeConfig {
+        val def = settingsViewModel.resetTradingFeesToDefault()
+        _tradingFees.value = def
+        engine.tradingFees = def
+        agu.analys.util.AppLogManager.service(
+            "FeeSweep",
+            "🔄 Biaya trading direset ke standar ${prefs.marketDataSource.label} (${def.buyTakerPct}% / ${def.sellTakerPct}%)."
+        )
+        return def
+    }
+
+    data class FeedFeeSweepReport(
+        val exchange: String,
+        val fixedStaleCustomFee: Boolean,
+        val hasCustomFees: Boolean,
+        val slippageSyncedPct: Double,
+        val tokocryptoCooldownSec: Long,
+        val indodaxCooldownSec: Long,
+        val rateAvailable: Boolean,
+        val summary: String
+    )
+
+    fun runFeedAndFeeSweep(forceRateRefresh: Boolean = true): FeedFeeSweepReport {
+        val fixed = prefs.sweepAndFixStaleCustomFeeFlag()
+        val effectiveFees = prefs.tradingFees
+        _tradingFees.value = effectiveFees
+        engine.tradingFees = effectiveFees
+        val slippagePct = prefs.scalpingRuntimeConfig.slippagePct
+        simCoordinator.setSlippagePct(slippagePct)
+        if (forceRateRefresh || !agu.analys.util.ExchangeRateManager.isRateAvailable()) {
+            refreshUsdtIdrRate()
+        }
+        val nowMs = System.currentTimeMillis()
+        val tokoDiff = agu.analys.service.TokocryptoRateGate.blockedUntilMs() - nowMs
+        val tokoWait = if (tokoDiff > 0L) ((tokoDiff + 999L) / 1000L) else 0L
+        val indodaxWait = agu.analys.service.IndodaxRateGate.remainingCooldownSec(nowMs)
+        val activeEx = prefs.marketDataSource.label
+        val note = buildString {
+            append("Sweep $activeEx OK")
+            if (fixed) append(" · flag kustom usang dibersihkan")
+            append(" · slippage sim ${String.format(java.util.Locale.US, "%.2f", slippagePct)}%")
+            if (tokoWait > 0 || indodaxWait > 0) {
+                append(" · gate 429 aktif (TKO ${tokoWait}s, IDX ${indodaxWait}s)")
+            }
+        }
+        agu.analys.util.AppLogManager.service("FeeSweep", "🧪 $note")
+        return FeedFeeSweepReport(
+            exchange = prefs.marketDataSource.name,
+            fixedStaleCustomFee = fixed,
+            hasCustomFees = prefs.hasCustomTradingFees,
+            slippageSyncedPct = slippagePct,
+            tokocryptoCooldownSec = tokoWait,
+            indodaxCooldownSec = indodaxWait,
+            rateAvailable = agu.analys.util.ExchangeRateManager.isRateAvailable(),
+            summary = note
+        )
     }
 
     fun setDarkTheme(enabled: Boolean) = settingsViewModel.setDarkTheme(enabled)
@@ -861,6 +954,7 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
         if (prefs.hasTokocryptoCredentials() || prefs.hasIndodaxCredentials()) {
             syncRealBalancesToPositionStore()
         }
+        geminiAutoTradeCoordinator.refreshModeAndGuards()
     }
 
     fun getPositionFor(symbol: String, isReal: Boolean = isRealBuyMode.value): SpotPosition =
@@ -887,6 +981,7 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
     fun clearAllTradeHistoryRecords() = portfolioViewModel.clearAllTradeHistoryRecords()
 
     override fun onCleared() {
+        geminiAutoTradeCoordinator.stop()
         marketViewModel.stopDashboardPolling()
         marketDataCoordinator.stopPolling()
         agu.analys.bridge.AgentTradingCommandHandler.unregister()

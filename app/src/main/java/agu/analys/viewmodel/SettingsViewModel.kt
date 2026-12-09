@@ -169,7 +169,14 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setTradingFees(fees: TradingFeeConfig) {
-        _tradingFees.value = fees
         prefs.tradingFees = fees
+        _tradingFees.value = prefs.tradingFees
+    }
+
+    fun resetTradingFeesToDefault(): TradingFeeConfig {
+        prefs.resetTradingFeesToDefault()
+        val def = prefs.tradingFees
+        _tradingFees.value = def
+        return def
     }
 }

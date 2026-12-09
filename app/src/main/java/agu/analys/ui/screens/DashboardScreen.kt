@@ -71,6 +71,7 @@ fun DashboardScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val dashboardAllLimit by viewModel.dashboardAllLimit.collectAsState()
     val agentSelectedPair by viewModel.agentSelectedPair.collectAsState()
+    val geminiAutoState by viewModel.geminiAutoTradeState.collectAsState()
 
     val activeAgentSelection = remember(agentSelectedPair, marketDataSource) {
         agentSelectedPair?.takeIf {
@@ -413,6 +414,14 @@ fun DashboardScreen(
                     viewModel.selectPair(pair)
                     onNavigateToDetail(pair)
                 }
+            )
+
+            // 2b. Kartu kontrol cepat Gemini Auto-Pilot (Paper / Real sesuai mode aktif)
+            GeminiAutoPilotCard(
+                state = geminiAutoState,
+                onToggleEnabled = { viewModel.setGeminiAutoTradeEnabled(it) },
+                onTriggerNow = { viewModel.triggerGeminiAutoTradeNow() },
+                onOpenSettings = onOpenSettings
             )
 
             // 3. Quick Filter Chips [Semua] [Signal Kuat ⭐] [💼 Holding] [⭐ Watchlist]

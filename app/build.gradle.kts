@@ -27,6 +27,7 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.devtools.ksp)
+  alias(libs.plugins.google.services)
 }
 
 android {
@@ -156,6 +157,10 @@ dependencies {
   implementation(libs.ktor.server.websockets)
   implementation(libs.ktor.server.content.negotiation)
   implementation(libs.ktor.serialization.kotlinx.json)
+  implementation(platform(libs.firebase.bom))
+  implementation(libs.firebase.ai)
+  implementation(libs.firebase.appcheck.recaptcha)
+  implementation(libs.firebase.appcheck.debug)
   ksp(libs.androidx.room.compiler)
   testImplementation(libs.junit)
   testImplementation("org.json:json:20240303")

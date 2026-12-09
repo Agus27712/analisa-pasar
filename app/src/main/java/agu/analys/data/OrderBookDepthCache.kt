@@ -66,9 +66,10 @@ object OrderBookDepthCache {
         // Gerbang 429 menutup host: jangan menembak depth sama sekali. Nilai lama di cache
         // tetap dipakai; mengosongkannya membuat pressure hilang dari sinyal padahal
         // datanya cuma "belum bisa diperbarui".
-        if (!exchange.equals("INDODAX", true) &&
-            TokocryptoRateGate.shouldBlock(System.currentTimeMillis())
-        ) {
+        val nowCheckMs = System.currentTimeMillis()
+        if (exchange.equals("INDODAX", true)) {
+            if (agu.analys.service.IndodaxRateGate.shouldBlock(nowCheckMs)) return
+        } else if (TokocryptoRateGate.shouldBlock(nowCheckMs)) {
             return
         }
 

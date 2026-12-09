@@ -59,11 +59,15 @@ object IndodaxMarketService {
         }
     }
 
-    /** GET dengan rate-limit + exponential backoff pada 429 / 5xx / network error. Selalu di Dispatchers.IO */
+    /** GET dengan rate-limit + pemutus sirkuit 429 via IndodaxRateGate + backoff hanya untuk 5xx / error jaringan. Selalu di Dispatchers.IO */
     private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
+        val gated = IndodaxRateGate.appliesTo(url)
         var attempt = 0
         while (attempt < MAX_RETRIES) {
             attempt++
+            if (gated && IndodaxRateGate.shouldBlock(System.currentTimeMillis())) {
+                return@withContext null
+            }
             try {
                 throttle()
                 val req = Request.Builder()
@@ -77,7 +81,16 @@ object IndodaxMarketService {
                     val body = response.body?.string()
                     when {
                         response.isSuccessful -> return@withContext body
-                        code == 429 || code in 500..599 -> {
+                        code == 429 -> {
+                            if (gated) {
+                                IndodaxRateGate.trip(
+                                    retryAfterHeader = response.header("Retry-After"),
+                                    nowMs = System.currentTimeMillis()
+                                )
+                            }
+                            return@withContext null
+                        }
+                        code in 500..599 -> {
                             val backoff = (300L * (1 shl (attempt - 1))).coerceAtMost(1500L)
                             delay(backoff)
                         }
@@ -87,6 +100,8 @@ object IndodaxMarketService {
                         }
                     }
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 println("Indodax GET error ($url): ${e.javaClass.name} - ${e.message}")
                 val backoff = (200L * (1 shl (attempt - 1))).coerceAtMost(1000L)

@@ -322,8 +322,12 @@ object AgentMarketScanProvider {
         // Host ditutup 429: evaluasi baru = ~8 permintaan per kandidat ke host yang sama.
         // Pakai analisis yang sudah ada di cache saja; kandidat tanpa cache tampil dengan
         // `engineAnalysis = null` — lebih jujur daripada memaksa host yang sedang menolak.
-        val allowFreshDeep = source != MarketDataSource.TOKOCRYPTO ||
-            !agu.analys.service.TokocryptoRateGate.shouldBlock(System.currentTimeMillis())
+        val nowGateMs = System.currentTimeMillis()
+        val allowFreshDeep = if (source == MarketDataSource.TOKOCRYPTO) {
+            !agu.analys.service.TokocryptoRateGate.shouldBlock(nowGateMs)
+        } else {
+            !agu.analys.service.IndodaxRateGate.shouldBlock(nowGateMs)
+        }
 
         val sem = Semaphore(3)
         val evaluatedCandidates = coroutineScope {

@@ -201,6 +201,19 @@ class OrderViewModel(
         realCoordinator.executeRealTrade(pair, type, price, amountIdr, tp1, tp2, exchange, onResult)
     }
 
+    fun executeMarketRealTrade(
+        pair: String,
+        type: String,
+        price: Double,
+        amountIdr: Double,
+        tp1: Double = 0.0,
+        tp2: Double = 0.0,
+        exchange: String? = null,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        realCoordinator.executeMarketRealTrade(pair, type, price, amountIdr, tp1, tp2, exchange, onResult)
+    }
+
     fun executeCancelRealOrder(
         symbol: String,
         orderId: String,

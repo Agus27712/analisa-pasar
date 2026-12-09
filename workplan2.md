@@ -6277,3 +6277,40 @@ berisi `feedBlindness()`/`ensureFeedState()` yang menolak `get_engine_analysis` 
 **Yang tidak diklaim:** gerbang ini tidak menghapus 429 yang disebabkan beban dari perangkat
 lain atau kuota host yang memang sudah habis. Ia hanya memastikan app **berhenti menambah**
 beban dan pulih sendiri setelah jeda.
+
+---
+
+## 101. Sweep pengaturan feed/fee Taker & auto-trading Gemini via Firebase AI Logic (2026-12-09)
+
+Atas instruksi owner: sebelum menyalakan auto-trading Gemini yang mengikuti mode aktif aplikasi
+(`PAPER` atau `REAL`), dilakukan sweep menyeluruh pada gerbang 429 Indodax, kalibrasi biaya/slippage
+berbasis **TAKER MARKET**, serta penghapusan entri API key Gemini manual digantikan **Firebase AI
+Logic + App Check**.
+
+### 101.1 Sweep feed 429, biaya Taker, & penghapusan key manual
+
+| Bagian | Rincian |
+|---|---|
+| Gerbang 429 Indodax (`IndodaxRateGate.kt`) | Gerbang jeda global murni untuk Indodax (mirip `TokocryptoRateGate`, menghormati `Retry-After`, bawaan 30 detik, plafon 3 menit) yang memproteksi `IndodaxMarketService`, `MtfCacheManager`, `LearningTradingEngine`, `AgentMarketScanProvider`, dan `OrderBookDepthCache` agar permintaan berulang saat `429` dihentikan dan cache tetap dipertahankan. |
+| Sweep & audit biaya Taker (`AppPreferences`, `SettingsViewModel`, `TradingFeeSettings`) | `sweepAndFixStaleCustomFeeFlag()` memeriksa flag biaya kustom warisan yang sebenarnya identik dengan standar bursa lalu mengembalikannya ke default dinamis per kuotasi; draf input Pengaturan ikut disinkronkan saat bursa aktif berubah, plus tombol `Audit & Reset Standar` (`btn_reset_fees_sweep`). |
+| Aturan Taker (`FeeSchedule`, `RealTradeExecutor`, `OrderViewModel`, `RealTradeCoordinator`, `TradingViewModelSync`) | Jalur auto-trade Gemini dan eksekusi otomatis memakai order `MARKET` (**TAKER**) untuk fill instan: di Tokocrypto `xxx/USDT` fee Maker == Taker (`0,4044%` per sisi), sedangkan pada Tokocrypto `xxx/IDR` (`0,2222%` beli / `0,4322%` jual) dan Indodax `xxx/IDR` (`0,21%` beli / `0,42%` jual) fee Taker berbeda dari Maker. |
+| Migrasi Firebase AI Logic & App Check (`FirebaseAppCheckInitializer.kt`, `FirebaseGeminiClient.kt`, `GeminiAiService.kt`, `NewsAiScreenerService.kt`, `MainActivity.kt`) | Menghapus kolom input manual `API KEY GEMINI` dari UI/Settings dan memigrasikan panggilan LLM aplikasi ke `Firebase.ai(backend = GenerativeBackend.googleAI())` dengan inisialisasi dini `FirebaseAppCheck` (`DebugAppCheckProviderFactory` di debug, `RecaptchaAppCheckProviderFactory` di rilis). Model utama `gemini-4-hydrogen` + failover transien `gemini-3.5-flash-lite`, keduanya memakai `ThinkingLevel.MEDIUM` via `generateContentStream()`. |
+
+### 101.2 Mesin Gemini Auto-Trade (`GeminiAutoTradeCoordinator` & Dashboard)
+
+- **Mode & izin aman (`TradingViewModelGemini.kt`):** mengikuti `isRealBuyMode` (`PAPER` atau `REAL`). Mode `REAL` ditolak otomatis jika PIN terkunci, kredensial bursa aktif kosong, atau baru terjadi pemulihan keystore (`isKeyStoreRecoveryOccurred`).
+- **Pemilihan 1 pair & evaluasi berkala (`GeminiAutoTradeModels.kt`, `GeminiAutoTradeValidator.kt`, `GeminiAutoTradeCoordinator.kt`):** dalam satu siklus Gemini hanya boleh memilih **maksimal 1 pair** pada bursa aktif (`TOKOCRYPTO` USDT/IDR tanpa BIDR, atau `INDODAX` IDR saja), menandai kartunya di Dashboard lewat `AgentMarketScanProvider.selectPair` **tanpa** memindah layar ke `DetailCoinScreen`.
+- **Guardrail deterministik:** tolak multi-pair, lintas bursa, kuotasi terlarang, spread order book melebihi `maxSpreadPct`, keyakinan di bawah `minConfidence`, TP bruto yang tidak menutup round-trip Taker + slippage dua sisi (`netTpPct <= 0,20%`), rasio `netRr < minNetRr`, nominal di bawah batas bursa (`$5,50` USDT / `Rp 15.000` IDR), atau dalam cooldown. Posisi terbuka terkelola Gemini juga dievaluasi berkala (`HOLD` vs `EXIT_SELL` `MARKET`) plus emergency hard stop-loss per tick (`onPriceTick`).
+- **UI Pengaturan & Dashboard (`AiAssistantSettings.kt`, `GeminiAutoPilotCard.kt`, `DashboardScreen.kt`):** kontrol siklus, alokasi modal, batas posisi, minimal R:R, jeda entri-ulang, tombol Evaluasi Sekarang, riwayat keputusan, dan kartu ringkasan Auto-Pilot Gemini di Dashboard.
+
+### 101.3 Angka uji terukur & kontrol
+
+- Kompilasi debug (`compile_applet`): **BUILD SUCCESSFUL**.
+- Uji terukur (`./gradlew :app:testDebugUnitTest --tests "agu.analys.ai.*" --tests "agu.analys.service.*" --tests "agu.analys.viewmodel.*" --tests "agu.analys.bridge.*" --tests "agu.analys.config.*"`): **172 uji · 0 gagal · 0 dilewati**, termasuk `GeminiAutoTradeValidatorTest` (4 uji), `IndodaxRateGateTest` (3 uji), dan `FeeSweepAndTakerMathTest` (2 uji).
+- Suite scalping (`./gradlew :app:testDebugUnitTest --tests "agu.analys.engine.scalping.*"`): **302 uji · 0 gagal · 1 dilewati**.
+- Catatan suite penuh: pada run penuh `:app:testDebugUnitTest` (975 uji), `IntradayReplayWindowAccountingTest` (3 uji) masih gagal karena merujuk folder dataset lama `data/tokocrypto_v7` yang tidak ada di pohon kerja (dataset aktif di repo adalah `data/tokocrypto_v8`).
+
+### 101.4 Yang **tidak** diklaim
+
+- Pengambilan keputusan oleh Gemini + filter R:R Taker bertujuan menegakkan disiplin eksekusi dan biaya — **bukan** jaminan profit, winrate positif, ataupun bebas kerugian di kondisi pasar nyata.
+

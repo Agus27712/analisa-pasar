@@ -1,43 +1,28 @@
 package agu.analys.service
 
+import agu.analys.ai.FirebaseGeminiClient
 import agu.analys.config.AiProvider
 import agu.analys.model.MarketTick
 import agu.analys.model.NewsArticle
 import agu.analys.model.NewsScreenerResult
 import agu.analys.model.ScreenerCoinPick
-import agu.analys.network.NetworkClientProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
 import timber.log.Timber
 
 /**
  * Service AI Screener Berita (Standalone untuk Dashboard)
- * Menyeleksi koin berpotensi naik dari agregasi RSS feed, strictly divalidasi koin listing di Indodax.
- * Mendukung Gemini Flash.
+ * Menyeleksi koin berpotensi naik dari agregasi RSS feed via Firebase AI Logic (Gemini).
  */
 object NewsAiScreenerService {
-    private val client get() = NetworkClientProvider.aiClient
-
-    private const val GEMINI_MODEL = "gemini-2.5-flash"
-    private val GEMINI_MODELS = listOf(
-        "gemini-2.5-flash",
-        "gemini-3.5-flash",
-        "gemini-flash-latest",
-        "gemini-3.1-pro-preview"
-    )
-    private const val MAX_TOKENS = 750
 
     suspend fun screenCoinsFromNews(
         articles: List<NewsArticle>,
         indodaxValidBases: Set<String>,
         liveTicks: Map<String, MarketTick>,
         preferredProvider: AiProvider = AiProvider.GEMINI,
-        geminiApiKey: String
+        geminiApiKey: String = ""
     ): NewsScreenerResult = withContext(Dispatchers.IO) {
         // Prioritaskan koin yang muncul di berita dan koin volume tertinggi, lalu lengkapi hingga 50 koin
         val validSet = indodaxValidBases
@@ -79,30 +64,21 @@ object NewsAiScreenerService {
             "${idx + 1}. [${art.source} · ${art.getRelativeTime()}] ${art.title.take(120)}"
         }.joinToString("\n")
 
-        val usedProvider = AiProvider.GEMINI
-        var usedModel = GEMINI_MODEL
-        var providerLabel = "Gemini Flash"
+        var usedModel = FirebaseGeminiClient.PRIMARY_MODEL
+        var providerLabel = "Firebase AI Logic · Gemini"
         var rawResponse = ""
 
-        if (geminiApiKey.isNotBlank()) {
-            val geminiRes = callGeminiFlash(geminiApiKey, sampleWhitelist, headlinesText)
-            rawResponse = geminiRes
-            usedModel = GEMINI_MODEL
-            providerLabel = "Gemini Flash"
-        } else {
-            rawResponse = buildLocalFallback(articles, indodaxValidBases, liveTicks, "Gemini API Key belum diisi di Pengaturan")
-            usedModel = "Heuristik"
-            providerLabel = "Gemini (API Key Kosong)"
-        }
+        val geminiRes = callGeminiFirebase(sampleWhitelist, headlinesText)
+        rawResponse = geminiRes.first
+        usedModel = geminiRes.second
 
         var parsedPicks = parseCoinPicks(rawResponse, indodaxValidBases, liveTicks)
 
-        // JAMINAN TIDAK KOSONG: Jika AI gagal atau mengembalikan error rate limit sehingga parsedPicks kosong,
-        // segera aktifkan fallback heuristik berbasis feed RSS berita agar user tetap mendapatkan data!
+        // JAMINAN TIDAK KOSONG: Jika AI gagal atau output kosong sehingga parsedPicks kosong,
+        // aktifkan fallback heuristik berbasis feed RSS berita agar pengguna tetap mendapat informasi.
         if (parsedPicks.isEmpty()) {
             val failureReason = when {
-                rawResponse.contains("429") -> "Model AI terkena Rate Limit (HTTP 429). Beralih ke analisis heuristik berita Indodax."
-                rawResponse.contains("API Key", ignoreCase = true) -> "API Key belum diisi di Pengaturan."
+                rawResponse.contains("429") -> "Model AI terkena Rate Limit (HTTP 429). Beralih ke kurasi heuristik berita."
                 rawResponse.startsWith("⚠️") -> rawResponse.take(150)
                 else -> "Model AI tidak mendeteksi format koin. Mengaktifkan kurasi heuristik berita."
             }
@@ -128,21 +104,19 @@ object NewsAiScreenerService {
         )
     }
 
-
-    private fun callGeminiFlash(
-        apiKey: String,
+    private suspend fun callGeminiFirebase(
         indodaxCoins: String,
         headlines: String
-    ): String {
+    ): Pair<String, String> {
         val systemInstruction = """
-Anda adalah Quantitative Research Analyst & Crypto Market Intelligence untuk pasar Spot Indodax.
-Tugas Anda: Membaca tumpukan feed berita crypto global, lalu menyaring hanya koin-koin yang listing di Indodax yang memiliki katalis kenaikan harga (bullish catalyst) terkuat.
+Anda adalah Quantitative Research Analyst & Crypto Market Intelligence untuk pasar Spot.
+Tugas Anda: Membaca feed berita crypto global, lalu menyaring hanya koin-koin yang terdaftar dalam daftar valid yang memiliki katalis kenaikan harga (bullish catalyst) terkuat.
 
 Panduan Evaluasi:
-1. Filter Indodax: Hanya saring dan tampilkan koin yang terdaftar dalam daftar [DAFTAR VALID KOIN INDODAX SPOT]. Koin di luar daftar ini harus diabaikan.
-2. Perspektif Spot Murni: Hanya cari katalis akumulasi/kenaikan harga (Spot Buy). Dilarang keras merekomendasikan shorting, margin, atau futures. Stop Loss harus selalu lebih rendah dari level entry.
-3. Deteksi Narasi & Makro: Hubungkan berita mikro koin dengan narasi besar (AI, RWA, Layer-1, aliran dana institusi).
-4. Panjang Output: Berikan analisis padat, tajam, dan tuntas hingga selesai tanpa salam pembuka atau penutup.
+1. Hanya saring dan tampilkan koin yang terdaftar dalam [DAFTAR VALID KOIN]. Koin di luar daftar harus diabaikan.
+2. Perspektif Spot Murni: Hanya cari katalis Spot Buy. Dilarang keras merekomendasikan shorting, margin, atau futures.
+3. Deteksi Narasi & Makro: Hubungkan berita mikro koin dengan narasi besar.
+4. Panjang Output: Berikan analisis padat, tajam, dan tuntas tanpa salam pembuka/penutup.
 5. Format output per koin:
 🔥 [SIMBOL/IDR] (Contoh: SOL/IDR)
 • Narasi/Sektor: [Sektor koin]
@@ -155,67 +129,29 @@ Panduan Evaluasi:
         """.trimIndent()
 
         val userPrompt = """
-[DAFTAR VALID KOIN INDODAX SPOT]:
+[DAFTAR VALID KOIN]:
 $indodaxCoins
 
 [FEED AGREGASI BERITA TERKINI (RSS)]:
 $headlines
 
 TUGAS:
-Saring seluruh berita di atas dan cocokkan dengan daftar koin Indodax. Pilih 2 sampai 4 koin kandidat terbaik yang berpotensi naik paling tinggi berdasarkan katalis berita.
+Saring seluruh berita di atas dan cocokkan dengan daftar koin. Pilih 2 sampai 4 koin kandidat terbaik yang berpotensi menguat berdasarkan katalis berita.
         """.trimIndent()
 
-        for (model in GEMINI_MODELS) {
-            try {
-                val url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
-                val payload = JSONObject().apply {
-                    put("systemInstruction", JSONObject().apply {
-                        put("parts", JSONArray().apply {
-                            put(JSONObject().apply { put("text", systemInstruction) })
-                        })
-                    })
-                    put("contents", JSONArray().apply {
-                        put(JSONObject().apply {
-                            put("role", "user")
-                            put("parts", JSONArray().apply {
-                                put(JSONObject().apply { put("text", userPrompt) })
-                            })
-                        })
-                    })
-                    put("generationConfig", JSONObject().apply {
-                        put("temperature", 0.55)
-                        put("topP", 0.95)
-                        put("maxOutputTokens", 4096)
-                    })
-                }
-
-                val request = Request.Builder()
-                    .url(url)
-                    .addHeader("Content-Type", "application/json")
-                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
-                    .build()
-
-                client.newCall(request).execute().use { resp ->
-                    val body = resp.body?.string().orEmpty()
-                    if (resp.isSuccessful) {
-                        val candidates = JSONObject(body).optJSONArray("candidates")
-                        val text = candidates?.optJSONObject(0)
-                            ?.optJSONObject("content")
-                            ?.optJSONArray("parts")
-                            ?.optJSONObject(0)
-                            ?.optString("text")
-                            .orEmpty()
-                        if (text.isNotBlank()) return text.trim()
-                    } else {
-                        Timber.w("Gemini screener model $model failed: ${resp.code} - $body")
-                    }
-                }
-            } catch (e: Exception) {
-                Timber.w(e, "Error executing Gemini Screener with $model")
-            }
+        return try {
+            val res = FirebaseGeminiClient.generateText(
+                prompt = userPrompt,
+                systemInstruction = systemInstruction,
+                temperature = 0.50f
+            )
+            res.text to res.modelUsed
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            Timber.w(e, "Firebase AI News Screener gagal")
+            "⚠️ Gagal memanggil Gemini via Firebase AI Logic: ${e.localizedMessage ?: "koneksi gagal"}." to FirebaseGeminiClient.PRIMARY_MODEL
         }
-
-        return "⚠️ Gagal memanggil Gemini API. Periksa kuota atau Gemini API Key di Settings."
     }
 
     private suspend fun parseCoinPicks(

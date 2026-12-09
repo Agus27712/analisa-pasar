@@ -131,10 +131,12 @@ fun TradingViewModel.handleRealTradeExecution(
         )
         // P0-5 — status trailing nyata untuk posisi ini (dibaca sebelum posisi diperbarui).
         val beforeBuy = positionStore.get(symbol, isReal = true, exchange = currentEx)
+        val actualBuyOrderType = realCoordinator.lastRealFillFor(symbol, "buy")?.orderType
+            ?.takeIf { it.isNotBlank() } ?: "LIMIT"
         tradeHistoryRecorder.recordBuy(
             symbol = symbol, isReal = true, strategyMode = strategyMode.value.name,
             buyPrice = price, buyQuantity = quantity, buyTotalIdr = price * quantity,
-            buyOrderType = "LIMIT", snapshot = snapshot,
+            buyOrderType = actualBuyOrderType, snapshot = snapshot,
             signalPrice = realSignal.entryPrice,
             // tp1/tp2 datang dari parameter order (bukan dari engine), jadi tidak perlu diatribusikan.
             signalConfidence = realSignal.confidence, targetPrice1 = tp1, targetPrice2 = tp2,

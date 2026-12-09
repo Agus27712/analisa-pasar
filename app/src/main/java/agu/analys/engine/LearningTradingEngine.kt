@@ -279,9 +279,15 @@ class LearningTradingEngine(private val scope: CoroutineScope = CoroutineScope(D
         val now = System.currentTimeMillis()
         if (now - lastBtcPulseRefresh < 60_000L) return
         if (btcPulseJob?.isActive == true) return
+        val isIndodax = exchange.equals("INDODAX", true)
+        val rateBlocked = if (isIndodax) {
+            agu.analys.service.IndodaxRateGate.shouldBlock(now)
+        } else {
+            agu.analys.service.TokocryptoRateGate.shouldBlock(now)
+        }
+        if (rateBlocked) return
         lastBtcPulseRefresh = now
         btcPulseJob = scope.launch {
-            val isIndodax = exchange.equals("INDODAX", true)
             val btcPair = if (isIndodax) "BTCIDR" else "BTCUSDT"
             try {
                 val m5Raw = if (isIndodax) {

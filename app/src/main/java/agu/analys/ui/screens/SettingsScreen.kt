@@ -49,12 +49,22 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
     val currentMarketSource by viewModel.marketDataSource.collectAsStateWithLifecycle()
     var selectedSource by remember(currentMarketSource) { mutableStateOf(currentMarketSource) }
     var strategyMode by remember { mutableStateOf(prefs.strategyMode) }
-    var provider by remember { mutableStateOf(prefs.aiProvider) }
-    var gemini by remember { mutableStateOf(prefs.geminiApiKey) }
     var buyMakerFee by remember { mutableStateOf(prefs.tradingFees.buyMakerPct.toString()) }
     var buyTakerFee by remember { mutableStateOf(prefs.tradingFees.buyTakerPct.toString()) }
     var sellMakerFee by remember { mutableStateOf(prefs.tradingFees.sellMakerPct.toString()) }
     var sellTakerFee by remember { mutableStateOf(prefs.tradingFees.sellTakerPct.toString()) }
+    val geminiAutoState by viewModel.geminiAutoTradeState.collectAsStateWithLifecycle()
+    var sweepReport by remember { mutableStateOf<TradingViewModel.FeedFeeSweepReport?>(null) }
+
+    LaunchedEffect(selectedSource) {
+        if (!viewModel.hasCustomTradingFees) {
+            val def = selectedSource.defaultFeeConfig
+            buyMakerFee = def.buyMakerPct.toString()
+            buyTakerFee = def.buyTakerPct.toString()
+            sellMakerFee = def.sellMakerPct.toString()
+            sellTakerFee = def.sellTakerPct.toString()
+        }
+    }
     val isRealBuyMode by viewModel.isRealBuyMode.collectAsStateWithLifecycle()
     val isPinUnlocked by viewModel.isPinUnlocked.collectAsStateWithLifecycle()
     val userPublicIp by viewModel.userPublicIp.collectAsStateWithLifecycle()
@@ -117,14 +127,15 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
     val isNotifyEmergencyExitEnabled by viewModel.isNotifyEmergencyExitEnabled.collectAsState()
 
     fun saveAllSettings(showToast: Boolean = true) {
-        val isSourceChanged = selectedSource != prefs.marketDataSource
+        val previousSource = prefs.marketDataSource
+        val isSourceChanged = selectedSource != previousSource
+        val hadCustomFeesBefore = viewModel.hasCustomTradingFees
         if (isSourceChanged) {
             viewModel.setMarketDataSource(selectedSource, forceHardStop = true)
         }
         prefs.strategyMode = strategyMode
         prefs.isScalpingMode = (strategyMode == StrategyMode.SCALPING)
-        prefs.aiProvider = provider
-        prefs.geminiApiKey = gemini
+        prefs.aiProvider = AiProvider.GEMINI
         prefs.updateRepo = updateRepo
         prefs.updateGitHubToken = updateToken
         prefs.priceFeedThrottleMs = priceFeedThrottleMs
@@ -136,8 +147,16 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
             sellMakerPct = sellMakerFee.toDoubleOrNull() ?: currentFees.sellMakerPct,
             sellTakerPct = sellTakerFee.toDoubleOrNull() ?: currentFees.sellTakerPct
         )
-        prefs.tradingFees = updatedFees
-        viewModel.updateTradingFees(updatedFees)
+        if (isSourceChanged && !hadCustomFeesBefore) {
+            val def = selectedSource.defaultFeeConfig
+            buyMakerFee = def.buyMakerPct.toString()
+            buyTakerFee = def.buyTakerPct.toString()
+            sellMakerFee = def.sellMakerPct.toString()
+            sellTakerFee = def.sellTakerPct.toString()
+            viewModel.updateTradingFees(def)
+        } else {
+            viewModel.updateTradingFees(updatedFees)
+        }
         viewModel.setStrategyMode(strategyMode)
         saved = true
         if (showToast) {
@@ -448,8 +467,8 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                             icon = Icons.Default.SmartToy,
                             iconTint = Color(0xFFAB47BC),
                             iconBackground = Color(0xFFAB47BC).copy(alpha = 0.15f),
-                            title = "AI Assistant & Engine",
-                            subtitle = "Provider: Google Gemini · Kelola API Key",
+                            title = "Firebase AI Logic & Auto-Trade",
+                            subtitle = "Gemini (${geminiAutoState.activeModeLabel}) · Auto-Trade ${if (geminiAutoState.config.enabled) "AKTIF" else "Nonaktif"}",
                             onClick = { activeCategory = SettingsCategory.AI_ASSISTANT }
                         )
                     }
@@ -759,10 +778,6 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                             hasPin = false
                             Toast.makeText(context, "Seluruh Kredensial API & PIN berhasil dihapus.", Toast.LENGTH_SHORT).show()
                         },
-                        provider = provider,
-                        onProviderChange = { provider = it; saved = false },
-                        gemini = gemini,
-                        onGeminiChange = { gemini = it; saved = false },
                         isNotifyPriceAlertsEnabled = isNotifyPriceAlertsEnabled,
                         isNotifyCandidateBuyEnabled = isNotifyCandidateBuyEnabled,
                         isNotifyTrailingStopEnabled = isNotifyTrailingStopEnabled,
@@ -776,7 +791,20 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                         releaseInfo = releaseInfo,
                         checkingUpdate = checkingUpdate,
                         updateStatus = updateStatus,
-                        downloadProgress = downloadProgress
+                        downloadProgress = downloadProgress,
+                        sweepReport = sweepReport,
+                        onResetFeesAndSweep = {
+                            val def = viewModel.resetTradingFeesToDefault()
+                            buyMakerFee = def.buyMakerPct.toString()
+                            buyTakerFee = def.buyTakerPct.toString()
+                            sellMakerFee = def.sellMakerPct.toString()
+                            sellTakerFee = def.sellTakerPct.toString()
+                            sweepReport = viewModel.runFeedAndFeeSweep(true)
+                            Toast.makeText(context, "Tarif fee direset ke standar ${selectedSource.label}.", Toast.LENGTH_SHORT).show()
+                        },
+                        onRunSweep = {
+                            sweepReport = viewModel.runFeedAndFeeSweep(true)
+                        }
                     )
 
                     Spacer(Modifier.height(18.dp))

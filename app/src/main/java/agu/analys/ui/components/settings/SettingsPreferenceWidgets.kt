@@ -49,8 +49,8 @@ enum class SettingsCategory(
         accentColor = Color(0xFFEF4444)
     ),
     AI_ASSISTANT(
-        title = "AI Assistant & Engine",
-        subtitle = "Konfigurasi engine AI Google Gemini",
+        title = "Firebase AI Logic & Auto-Trade",
+        subtitle = "Konfigurasi Gemini Auto-Trade (Paper/Real) & ThinkingLevel.MEDIUM",
         icon = Icons.Default.SmartToy,
         accentColor = Color(0xFF9C27B0)
     ),

@@ -239,13 +239,45 @@ class AppPreferences(context: Context) {
                 sellTakerPct = prefs.getString(KEY_SELL_TAKER, null)?.toDoubleOrNull() ?: fallback.sellTakerPct
             )
         }
-        set(value) = prefs.edit()
-            .putString(KEY_BUY_MAKER, value.buyMakerPct.toString())
-            .putString(KEY_BUY_TAKER, value.buyTakerPct.toString())
-            .putString(KEY_SELL_MAKER, value.sellMakerPct.toString())
-            .putString(KEY_SELL_TAKER, value.sellTakerPct.toString())
-            .putBoolean(KEY_FEES_CUSTOM, true)
-            .apply()
+        set(value) {
+            if (!hasCustomTradingFees && matchesDefaultFeeFor(marketDataSource, value)) {
+                return
+            }
+            if (matchesDefaultFeeFor(marketDataSource, value)) {
+                resetTradingFeesToDefault()
+                return
+            }
+            prefs.edit()
+                .putString(KEY_BUY_MAKER, value.buyMakerPct.toString())
+                .putString(KEY_BUY_TAKER, value.buyTakerPct.toString())
+                .putString(KEY_SELL_MAKER, value.sellMakerPct.toString())
+                .putString(KEY_SELL_TAKER, value.sellTakerPct.toString())
+                .putBoolean(KEY_FEES_CUSTOM, true)
+                .apply()
+        }
+
+    fun matchesDefaultFeeFor(source: MarketDataSource, fees: TradingFeeConfig): Boolean {
+        val def = source.defaultFeeConfig
+        val eps = 1e-6
+        return kotlin.math.abs(fees.buyMakerPct - def.buyMakerPct) < eps &&
+            kotlin.math.abs(fees.buyTakerPct - def.buyTakerPct) < eps &&
+            kotlin.math.abs(fees.sellMakerPct - def.sellMakerPct) < eps &&
+            kotlin.math.abs(fees.sellTakerPct - def.sellTakerPct) < eps
+    }
+
+    /**
+     * Bersihkan penanda custom fee apabila nilai tersimpan sebenarnya identik dengan tarif
+     * standar bursa aktif (mencegah bug lama yang mengunci fee IDR ke tarif global USDT).
+     */
+    fun sweepAndFixStaleCustomFeeFlag(): Boolean {
+        if (!hasCustomTradingFees) return false
+        val current = tradingFees
+        if (matchesDefaultFeeFor(marketDataSource, current)) {
+            resetTradingFeesToDefault()
+            return true
+        }
+        return false
+    }
 
     /**
      * Biaya yang **tepat** untuk satu simbol pada bursa aktif.
@@ -268,7 +300,7 @@ class AppPreferences(context: Context) {
         return agu.analys.config.FeeSchedule.configFor(exchange, quote)
     }
 
-    /** Kembalikan biaya ke default bursa aktif. Dipanggil saat pengguna berganti bursa. */
+    /** Kembalikan biaya ke default bursa aktif. Dipanggil saat pengguna berganti bursa atau menekan reset standar. */
     fun resetTradingFeesToDefault() {
         prefs.edit()
             .remove(KEY_BUY_MAKER)
@@ -414,6 +446,29 @@ class AppPreferences(context: Context) {
     var paperTradeJournalJson: String
         get() = prefs.getString(KEY_PAPER_TRADE_JOURNAL, null) ?: "[]"
         set(value) = prefs.edit().putString(KEY_PAPER_TRADE_JOURNAL, value).apply()
+
+    var geminiAutoTradeConfigJson: String
+        get() = prefs.getString(KEY_GEMINI_AUTO_TRADE_CONFIG, null).orEmpty()
+        set(value) = prefs.edit().putString(KEY_GEMINI_AUTO_TRADE_CONFIG, value).apply()
+
+    var geminiAutoTradeLogsJson: String
+        get() = prefs.getString(KEY_GEMINI_AUTO_TRADE_LOGS, null) ?: "[]"
+        set(value) = prefs.edit().putString(KEY_GEMINI_AUTO_TRADE_LOGS, value).apply()
+
+    fun getGeminiManagedSymbols(): Set<String> =
+        prefs.getStringSet(KEY_GEMINI_MANAGED_SYMBOLS, emptySet())?.toSet() ?: emptySet()
+
+    fun setGeminiManagedSymbol(exchange: String, symbol: String, managed: Boolean) {
+        val normKey = "${exchange.trim().uppercase()}|${symbol.trim().uppercase().replace("_", "")}"
+        val updated = getGeminiManagedSymbols().toMutableSet()
+        if (managed) updated.add(normKey) else updated.remove(normKey)
+        prefs.edit().putStringSet(KEY_GEMINI_MANAGED_SYMBOLS, updated).apply()
+    }
+
+    fun isGeminiManagedSymbol(exchange: String, symbol: String): Boolean {
+        val normKey = "${exchange.trim().uppercase()}|${symbol.trim().uppercase().replace("_", "")}"
+        return getGeminiManagedSymbols().contains(normKey)
+    }
 
     var updateRepo: String
         get() = DEFAULT_UPDATE_REPO
@@ -791,5 +846,8 @@ class AppPreferences(context: Context) {
         private const val KEY_AGENT_OUTPUT_ENABLED = "agent_output_enabled"
         private const val KEY_AGENT_BRIDGE_TOKEN = "agent_bridge_token_v1"
         private const val PREFS_BRIDGE_NAME = "agent_bridge_prefs_v1"
+        private const val KEY_GEMINI_AUTO_TRADE_CONFIG = "gemini_auto_trade_config_json_v1"
+        private const val KEY_GEMINI_AUTO_TRADE_LOGS = "gemini_auto_trade_logs_json_v1"
+        private const val KEY_GEMINI_MANAGED_SYMBOLS = "gemini_managed_symbols_v1"
     }
 }

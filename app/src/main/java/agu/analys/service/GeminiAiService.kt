@@ -1,43 +1,32 @@
 package agu.analys.service
 
 import agu.analys.AppContextProvider
+import agu.analys.ai.FirebaseGeminiClient
 import agu.analys.model.AISignalState
 import agu.analys.model.MarketTick
 import agu.analys.model.TechnicalIndicators
-import agu.analys.network.NetworkClientProvider
 import agu.analys.util.PriceFormatter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONArray
-import org.json.JSONObject
 import timber.log.Timber
 
-/** Chart summary Gemini — output wajib Bahasa Indonesia (headline di-translate). */
+/** Chart summary Gemini via Firebase AI Logic — output wajib Bahasa Indonesia. */
 object GeminiAiService {
-    private val client get() = NetworkClientProvider.aiClient
-
-    // PERBAIKAN 2: Gunakan daftar model yang dijamin ada di Google API publik
-    private const val MODEL = "gemini-2.5-flash"
-    private val CANDIDATE_MODELS = listOf("gemini-2.5-flash", "gemini-3.5-flash", "gemini-flash-latest", "gemini-3.1-pro-preview")
 
     suspend fun generateChartSummary24h(
-        apiKey: String,
+        apiKey: String = "",
         tick: MarketTick,
         indicators: TechnicalIndicators,
         signal: AISignalState
     ): String = withContext(Dispatchers.IO) {
-        val effectiveKey = if (apiKey.isBlank()) "" else apiKey
         val base = extractBase(tick.symbol)
         val headlines = runCatching { CryptoHeadlineService.snapshotForBase(base) }.getOrNull()
         val headlineBlock = headlines?.promptBlock() ?: "Headline: tidak tersedia."
 
-        if (effectiveKey.isBlank()) return@withContext buildFallback(tick, indicators, signal, headlineBlock, null)
-
         val pairCtx = PairNarrative.forBase(base)
         val move = describeMove(tick.change24h)
+        val quote = PriceFormatter.extractQuote(tick.symbol)
         val rsiFormatted = if (indicators.rsi14.isFinite()) String.format(java.util.Locale.US, "%.1f", indicators.rsi14) else "—"
         val rsiExplanation = when {
             !indicators.rsi14.isFinite() -> "Data RSI belum cukup"
@@ -60,33 +49,27 @@ object GeminiAiService {
             else -> "**Netral** — Momentum berimbang"
         }
         val atrExplanation = if (indicators.atr.isFinite() && indicators.atr > 0) {
-            "Rentang fluktuasi candle rata-rata: ${PriceFormatter.formatPrice(indicators.atr)}"
+            "Rentang fluktuasi candle rata-rata: ${PriceFormatter.formatPrice(indicators.atr, quoteAsset = quote)}"
         } else "Volatilitas normal"
 
-        val combinedPrompt = """
-[SYSTEM INSTRUCTION]
-Kamu asisten quantitative & technical analyst pasar spot Indodax (Crypto IDR).
-Sajikan seluruh analisis dalam Bahasa Indonesia (termasuk kutipan atau intisari berita).
-Terjemahkan headline Inggris ke Bahasa Indonesia dulu, lalu bedah dampaknya secara kritis.
-Gunakan format Markdown terstruktur dengan poin-poin bullet (-), penomoran (1, 2, 3), teks tebal (**bold**), dan judul bab (###).
-Fokus insight tajam, kritis, edukatif, dan praktis. Jelaskan jika ada kontradiksi antara kenaikan harga teknikal vs berita buruk fundamental (misal pump lokal vs delisting/warning).
+        val sysPrompt = """
+Kamu adalah asisten quantitative & technical analyst pasar Spot Kripto (Tokocrypto USDT/IDR & Indodax IDR).
+Sajikan seluruh analisis dalam Bahasa Indonesia (termasuk terjemahan intisari headline berita).
+Gunakan format Markdown terstruktur dengan poin-poin bullet (-), teks tebal (**bold**), dan judul bab (###).
+ATURAN SPOT MURNI (WAJIB DIPATUHI):
+1. Pasar Spot murni hanya mengizinkan Beli (Long) aset fisik dan Jual aset yang dimiliki.
+2. DILARANG menyarankan posisi SHORT, FUTURES, DERIVATIF, atau MARGIN.
+3. Level TP harus selalu > Entry dan level SL harus selalu < Entry.
+        """.trimIndent()
 
-ATURAN SPOT MURNI INDODAX (SANGAT KRUSIAL - WAJIB DIPATUHI):
-1. Pasar Indodax adalah pasar SPOT MURNI (hanya transaksi Beli / Long aset fisik, dan Jual aset yang dimiliki).
-2. DILARANG KERAS menyarankan posisi SHORT, SHORT SELLING, FUTURES, DERIVATIF, atau MARGIN LEVERAGE. Jangan pernah menggunakan kata "short" atau menyarankan sell jika belum punya aset!
-3. ATURAN LEVEL HARGA SPOT:
-   - Area Beli (Entry): Level harga beli spot yang realistis.
-   - Take Profit (TP): Target jual untung, HARUS SELALU LEBIH TINGGI dari harga Entry (TP > Entry).
-   - Stop Loss (SL): Batas proteksi cut loss modal, HARUS SELALU LEBIH RENDAH dari harga Entry (SL < Entry). DILARANG KERAS membuat Stop Loss yang lebih tinggi atau sama dengan harga Entry!
-   - Jika tren sedang bearish atau sinyal HOLD/WAIT: Sarankan "Tahan Posisi / Wait & See", simpan saldo IDR (cash), atau tunggu pantulan di level support yang lebih rendah di bawah. JANGAN PERNAH menyarankan posisi short!
-
-[DATA PASAR INDODAX REAL-TIME]
-- Pair: ${tick.symbol} (base: $base)
+        val userPrompt = """
+[DATA PASAR REAL-TIME]
+- Pair: ${tick.symbol} (base: $base, quote: $quote)
 - Identitas & Profil: ${pairCtx.label}
 - Ekosistem: ${pairCtx.ecosystem}
 - Narasi: ${pairCtx.narrative}
 - Pergerakan 24J: $move (${PriceFormatter.formatPercentage(tick.change24h)})
-- Harga Terakhir: ${PriceFormatter.formatPrice(tick.price)} | Volume 24J: ${PriceFormatter.formatVolume(tick.volume24h)}
+- Harga Terakhir: ${PriceFormatter.formatPrice(tick.price, quoteAsset = quote)} | Volume 24J: ${PriceFormatter.formatVolume(tick.volume24h)}
 - Status Indikator Teknikal:
   * RSI (14): $rsiExplanation
   * Tren EMA 20/50: $trendExplanation
@@ -101,98 +84,43 @@ Susun jawaban dalam format Markdown berikut:
 
 ### 🔎 1. Profil & Ekosistem Aset
 - **Aset**: ${pairCtx.label} ($base)
-- **Karakteristik & Korelasi**: Ulas peran dalam ${pairCtx.ecosystem} dan narasi yang sedang mempengaruhi pergerakannya.
+- **Karakteristik & Korelasi**: Ulas peran dalam ${pairCtx.ecosystem} dan narasi penggeraknya.
 
 ### 📊 2. Analisis Indikator Teknikal
-- **RSI (14)**: Jelaskan kondisi RSI ($rsiFormatted), implikasi overbought/oversold, dan potensi pergerakan selanjutnya.
+- **RSI (14)**: Evaluasi kondisi RSI ($rsiFormatted) dan implikasinya.
 - **Tren EMA & MACD**: Evaluasi arah tren EMA 20/50 serta dorongan momentum Histogram MACD.
-- **Volatilitas**: Kondisi ATR (${if (indicators.atr.isFinite() && indicators.atr > 0) PriceFormatter.formatPrice(indicators.atr) else "Normal"}) dan batas toleransi risiko.
+- **Volatilitas**: Kondisi ATR dan batas toleransi risiko.
 
 ### 📰 3. Sentimen Pasar & Alasan Gerakan
-- **Faktor Penggerak**: Bedah headline berita di atas secara detail dan terjemahkan ke Bahasa Indonesia. Evaluasi apakah ada kontradiksi antara aksi harga vs berita:
-  - Untuk setiap headline berita yang tersedia di atas, tuliskan terjemahan singkatnya lalu berikan analisis kritis dampaknya terhadap harga. Jika headline tidak tersedia, uraikan sentimen berdasarkan pergerakan volume dan tren harga.
+- **Faktor Penggerak**: Terjemahkan headline di atas ke Bahasa Indonesia dan bedah dampaknya terhadap aksi harga.
+- **Analisis Kritis**: Hubungkan pergerakan ${tick.symbol} (${PriceFormatter.formatPercentage(tick.change24h)}) dengan berita tersebut.
 
-- **Analisis Kritis**: Hubungkan pergerakan harga ${tick.symbol} (${PriceFormatter.formatPercentage(tick.change24h)}) dengan berita di atas. Apakah kenaikan/penurunan didorong oleh sentimen global yang valid, atau sekadar spekulasi lokal / pump & dump di Indodax?
-
-### 💡 4. Panduan Strategi & Action Plan (Spot Indodax)
+### 💡 4. Panduan Strategi & Action Plan (Spot)
 - **Sinyal Engine**: **${signal.action.name}** (Confidence: ${signal.confidence}/100)
-- **Rekomendasi**: [Tindakan spot: Beli bertahap / Tahan posisi / Tunggu support bawah. DILARANG posisi short!]
+- **Rekomendasi**: [Tindakan spot: Beli / Tahan posisi / Wait & See]
 - **Level Acuan Spot**:
-  * Area Beli (Entry): [Level harga beli spot]
-  * Take Profit (TP): [Target jual untung, HARUS > Entry]
-  * Stop Loss (SL): [Batas proteksi risiko modal, HARUS < Entry]
-  * Disiplin Order: Limit order maker 0.21% serta manajemen risiko modal
+  * Area Beli (Entry)
+  * Take Profit (TP > Entry, perhitungkan biaya Taker)
+  * Stop Loss (SL < Entry)
         """.trimIndent()
 
-        var lastError: String? = null
-        for (modelName in CANDIDATE_MODELS) {
-            try {
-                val payload = JSONObject().apply {
-                    put("contents", JSONArray().apply {
-                        put(JSONObject().apply {
-                            put("parts", JSONArray().apply {
-                                put(JSONObject().apply { put("text", combinedPrompt) })
-                            })
-                        })
-                    })
-                    put("generationConfig", JSONObject().apply {
-                        put("temperature", 0.65)
-                        put("topP", 0.95)
-                        put("maxOutputTokens", 4096)
-                    })
-                    put("safetySettings", JSONArray().apply {
-                        val blockNone = "BLOCK_NONE"
-                        put(JSONObject().apply { put("category", "HARM_CATEGORY_HARASSMENT"); put("threshold", blockNone) })
-                        put(JSONObject().apply { put("category", "HARM_CATEGORY_HATE_SPEECH"); put("threshold", blockNone) })
-                        put(JSONObject().apply { put("category", "HARM_CATEGORY_SEXUALLY_EXPLICIT"); put("threshold", blockNone) })
-                        put(JSONObject().apply { put("category", "HARM_CATEGORY_DANGEROUS_CONTENT"); put("threshold", blockNone) })
-                    })
-                }
-
-                val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$effectiveKey"
-                val request = Request.Builder()
-                    .url(url)
-                    .addHeader("Content-Type", "application/json")
-                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
-                    .build()
-
-                client.newCall(request).execute().use { resp ->
-                    val responseBody = resp.body?.string().orEmpty()
-                    if (resp.isSuccessful) {
-                        val candidate = JSONObject(responseBody)
-                            .optJSONArray("candidates")
-                            ?.takeIf { it.length() > 0 }
-                            ?.getJSONObject(0)
-                        
-                        val finishReason = candidate?.optString("finishReason")
-                        if (finishReason == "SAFETY") {
-                            Timber.w("Gemini: Terblokir oleh safety filter!")
-                            return@withContext buildFallback(tick, indicators, signal, headlineBlock, "Terblokir oleh filter keamanan AI")
-                        }
-
-                        val parts = candidate?.optJSONObject("content")?.optJSONArray("parts")
-                        val text = parts?.let { arr ->
-                            (0 until arr.length()).joinToString("\n") { i ->
-                                arr.getJSONObject(i).optString("text").orEmpty()
-                            }
-                        }.orEmpty().trim()
-
-                        if (text.isNotBlank()) return@withContext text
-                    } else {
-                        val errorMsg = runCatching {
-                            JSONObject(responseBody).getJSONObject("error").getString("message")
-                        }.getOrNull() ?: "HTTP ${resp.code}"
-                        lastError = "$modelName: $errorMsg"
-                        Timber.e("Gemini Error $modelName HTTP ${resp.code}: $responseBody")
-                    }
-                }
-            } catch (e: Exception) {
-                lastError = "$modelName: ${e.localizedMessage ?: "Koneksi gagal"}"
-                Timber.e(e, "Gemini model $modelName call failed")
+        try {
+            val result = FirebaseGeminiClient.generateText(
+                prompt = userPrompt,
+                systemInstruction = sysPrompt,
+                temperature = 0.55f
+            )
+            if (result.text.isNotBlank()) {
+                return@withContext result.text
             }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            Timber.e(e, "Firebase Gemini chart summary gagal")
+            return@withContext buildFallback(tick, indicators, signal, headlineBlock, e.localizedMessage ?: "Firebase AI tidak merespons")
         }
 
-        buildFallback(tick, indicators, signal, headlineBlock, lastError)
+        buildFallback(tick, indicators, signal, headlineBlock, "Respons Gemini kosong")
     }
 
     private fun extractBase(symbol: String): String {
@@ -220,6 +148,7 @@ Susun jawaban dalam format Markdown berikut:
         errorReason: String? = null
     ): String {
         val base = extractBase(tick.symbol)
+        val quote = PriceFormatter.extractQuote(tick.symbol)
         val ctx = PairNarrative.forBase(base)
         val move = describeMove(tick.change24h)
         val rsiFormatted = if (indicators.rsi14.isFinite()) String.format(java.util.Locale.US, "%.1f", indicators.rsi14) else "—"
@@ -244,7 +173,7 @@ Susun jawaban dalam format Markdown berikut:
             else -> "Netral"
         }
         val atrStatus = if (indicators.atr.isFinite() && indicators.atr > 0) {
-            PriceFormatter.formatPrice(indicators.atr)
+            PriceFormatter.formatPrice(indicators.atr, quoteAsset = quote)
         } else "Normal"
 
         val cleanHeadlineText = headlineBlock.replace(
@@ -253,9 +182,9 @@ Susun jawaban dalam format Markdown berikut:
         )
 
         val noteText = if (errorReason != null) {
-            "(Catatan: Gemini API gagal merespon: $errorReason. Menampilkan analisis lokal terstruktur sebagai cadangan)."
+            "(Catatan: Firebase AI Logic gagal merespons: $errorReason. Menampilkan ringkasan lokal sementara)."
         } else {
-            "(Catatan: Masukkan Gemini API Key di Pengaturan untuk mengaktifkan analisis naratif mendalam Gemini)."
+            "(Catatan: Ringkasan lokal ditampilkan sementara layanan Firebase AI sedang memulihkan koneksi)."
         }
 
         return """
@@ -277,7 +206,7 @@ $cleanHeadlineText
 
 ### 💡 4. Panduan Strategi & Action Plan
 - **Sinyal Engine**: **${signal.action.name}** (Confidence: ${signal.confidence}/100)
-- **Tindakan**: Pantau konfirmasi arah BTC terlebih dahulu. Gunakan limit order maker 0.21%, hindari mengejar candle yang sudah bergerak jauh.
+- **Tindakan**: Pantau konfirmasi arah BTC dan hitung biaya Taker round-trip sebelum entry.
 $noteText
         """.trimIndent()
     }
@@ -290,48 +219,16 @@ $noteText
         }
 
     suspend fun generateSimpleText(
-        apiKey: String,
+        apiKey: String = "",
         prompt: String
     ): String = withContext(Dispatchers.IO) {
-        if (apiKey.isBlank()) return@withContext "⚠️ API Key Gemini belum di-set di Pengaturan."
-        for (modelName in CANDIDATE_MODELS) {
-            try {
-                val payload = JSONObject().apply {
-                    put("contents", JSONArray().apply {
-                        put(JSONObject().apply {
-                            put("parts", JSONArray().apply {
-                                put(JSONObject().apply { put("text", prompt) })
-                            })
-                        })
-                    })
-                }
-                val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent?key=$apiKey"
-                val request = Request.Builder()
-                    .url(url)
-                    .addHeader("Content-Type", "application/json")
-                    .post(payload.toString().toRequestBody("application/json".toMediaType()))
-                    .build()
-
-                val text = client.newCall(request).execute().use { resp ->
-                    val responseBody = resp.body?.string().orEmpty()
-                    if (resp.isSuccessful) {
-                        val candidate = JSONObject(responseBody)
-                            .optJSONArray("candidates")
-                            ?.takeIf { it.length() > 0 }
-                            ?.getJSONObject(0)
-                        val parts = candidate?.optJSONObject("content")?.optJSONArray("parts")
-                        parts?.let { arr ->
-                            (0 until arr.length()).joinToString("\n") { i ->
-                                arr.getJSONObject(i).optString("text").orEmpty()
-                            }
-                        }?.trim()
-                    } else null
-                }
-                if (!text.isNullOrBlank()) return@withContext text
-            } catch (_: Exception) {
-                // Lanjut coba model kandidat berikutnya
-            }
+        try {
+            FirebaseGeminiClient.generateText(prompt = prompt, temperature = 0.45f).text
+        } catch (c: CancellationException) {
+            throw c
+        } catch (e: Exception) {
+            Timber.e(e, "Firebase Gemini generateSimpleText gagal")
+            "Gagal memproses Gemini via Firebase AI Logic: ${e.localizedMessage ?: "koneksi bermasalah"}."
         }
-        "Gagal memproses AI: Tidak ada model Gemini yang merespon."
     }
 }

@@ -18,13 +18,22 @@ fun TradingViewModel.clearSecurityAlert() { /* handle locally if needed */ }
 fun TradingViewModel.hasSecurityPin(): Boolean = orderViewModel.hasSecurityPin()
 fun TradingViewModel.hasRealCredentialsConfigured(): Boolean = orderViewModel.hasRealCredentialsConfigured()
 fun TradingViewModel.createSecurityPin(pin: String) = orderViewModel.createSecurityPin(pin)
-fun TradingViewModel.saveRealCredentialsAndPin(pin: String, apiKey: String, secretKey: String) =
+fun TradingViewModel.saveRealCredentialsAndPin(pin: String, apiKey: String, secretKey: String) {
     orderViewModel.saveRealCredentialsAndPin(pin, apiKey, secretKey)
-fun TradingViewModel.wipeSecurityCredentials() = orderViewModel.wipeSecurityCredentials()
-fun TradingViewModel.verifyPin(pin: String): Boolean = orderViewModel.verifyPin(pin)
-fun TradingViewModel.lockPin() = orderViewModel.lockPin()
+    refreshGeminiAutoTradeGuards()
+}
+fun TradingViewModel.wipeSecurityCredentials() {
+    orderViewModel.wipeSecurityCredentials()
+    refreshGeminiAutoTradeGuards()
+}
+fun TradingViewModel.verifyPin(pin: String): Boolean =
+    orderViewModel.verifyPin(pin).also { refreshGeminiAutoTradeGuards() }
+fun TradingViewModel.lockPin() {
+    orderViewModel.lockPin()
+    refreshGeminiAutoTradeGuards()
+}
 fun TradingViewModel.setRealBuyMode(enabled: Boolean, pin: String? = null): Boolean =
-    orderViewModel.setRealBuyMode(enabled, pin)
+    orderViewModel.setRealBuyMode(enabled, pin).also { refreshGeminiAutoTradeGuards() }
 fun TradingViewModel.fetchRealBalance(force: Boolean = false) = orderViewModel.fetchRealBalance(force)
 fun TradingViewModel.refreshRealBalance() {
     viewModelScope.launch {
@@ -43,6 +52,9 @@ fun TradingViewModel.refreshRealBalance() {
 }
 fun TradingViewModel.executeRealTrade(pair: String, type: String, price: Double, amountIdr: Double, tp1: Double = 0.0, tp2: Double = 0.0, exchange: String? = null, onResult: (Boolean, String) -> Unit) =
     orderViewModel.executeRealTrade(pair, type, price, amountIdr, tp1, tp2, exchange, onResult)
+
+fun TradingViewModel.executeMarketRealTrade(pair: String, type: String, price: Double, amountIdr: Double, tp1: Double = 0.0, tp2: Double = 0.0, exchange: String? = null, onResult: (Boolean, String) -> Unit) =
+    orderViewModel.executeMarketRealTrade(pair, type, price, amountIdr, tp1, tp2, exchange, onResult)
 
 fun TradingViewModel.refreshSimulationState() = orderViewModel.refreshSimulationState()
 fun TradingViewModel.refreshSpotPosition() {

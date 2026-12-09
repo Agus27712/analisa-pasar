@@ -216,7 +216,8 @@ class RealTradeExecutor(
         val executedQty: Double,
         /** Status terakhir yang diketahui: FILLED / PARTIALLY_FILLED / NEW / REJECTED / bursa mentah. */
         val status: String,
-        val ts: Long = System.currentTimeMillis()
+        val ts: Long = System.currentTimeMillis(),
+        val orderType: String = "LIMIT"
     )
 
     @Volatile
@@ -231,7 +232,8 @@ class RealTradeExecutor(
         requestedPrice: Double,
         requestedQty: Double,
         executedQty: Double,
-        status: String
+        status: String,
+        orderType: String = "LIMIT"
     ) {
         lastFill = RealFillRecord(
             pair = pair,
@@ -241,7 +243,8 @@ class RealTradeExecutor(
             requestedPrice = requestedPrice,
             requestedQty = requestedQty,
             executedQty = executedQty,
-            status = status
+            status = status,
+            orderType = orderType
         )
     }
 
@@ -253,6 +256,30 @@ class RealTradeExecutor(
         autoLimitSellPrice1: Double = 0.0,
         autoLimitSellPrice2: Double = 0.0,
         exchange: String? = null,
+        onResult: (Boolean, String) -> Unit
+    ) {
+        executeTradeWithOrderType(
+            pair = pair,
+            type = type,
+            price = price,
+            amountIdr = amountIdr,
+            autoLimitSellPrice1 = autoLimitSellPrice1,
+            autoLimitSellPrice2 = autoLimitSellPrice2,
+            exchange = exchange,
+            useMarketOrder = false,
+            onResult = onResult
+        )
+    }
+
+    fun executeTradeWithOrderType(
+        pair: String,
+        type: String,
+        price: Double,
+        amountIdr: Double,
+        autoLimitSellPrice1: Double = 0.0,
+        autoLimitSellPrice2: Double = 0.0,
+        exchange: String? = null,
+        useMarketOrder: Boolean = false,
         onResult: (Boolean, String) -> Unit
     ) {
         val source = resolveSource(exchange)
@@ -319,13 +346,15 @@ class RealTradeExecutor(
                 "💼 [$sourceLabel REAL] Mengirim order ${type.uppercase()} $pair | Qty: $quantity @ $priceFmt"
             )
             val isBuy = type.equals("buy", ignoreCase = true)
+            var sentOrderType = if (!isBuy || useMarketOrder) "MARKET" else "LIMIT"
             val buyResult = if (isToko) {
+                val reqType = if (sentOrderType == "MARKET") TokocryptoOrderType.MARKET else TokocryptoOrderType.LIMIT
                 val req = TokocryptoOrderRequest(
                     symbol = TokocryptoMarketService.toTokocryptoSymbol(pair),
                     side = if (isBuy) TokocryptoOrderSide.BUY else TokocryptoOrderSide.SELL,
-                    type = if (isBuy) TokocryptoOrderType.LIMIT else TokocryptoOrderType.MARKET,
+                    type = reqType,
                     quantity = quantity,
-                    price = execPrice,
+                    price = if (reqType == TokocryptoOrderType.LIMIT) execPrice else null,
                     clientId = clientOrderId
                 )
                 val res = TokocryptoTradeApi.createOrder(apiKey, secretKey, req, execPrice)
@@ -338,17 +367,16 @@ class RealTradeExecutor(
                     origQty = quantity,
                     status = res.status
                 )
-            } else if (!isBuy) {
-                // Untuk SELL di Indodax: coba MARKET order lalu fallback LIMIT
+            } else if (!isBuy || useMarketOrder) {
+                // Eksekusi Taker MARKET terlebih dahulu; fallback LIMIT hanya jika bursa menolak MARKET (bukan 429)
                 val marketRes = IndodaxTradeApiV2.createMarketOrderDetailed(
                     apiKey = apiKey, secretKey = secretKey, symbol = pair,
                     side = type, quantity = quantity, clientOrderId = clientOrderId
                 )
-                if (marketRes.success) {
-                    marketRes
-                } else if (looksLikeRateLimit(marketRes.message)) {
+                if (marketRes.success || looksLikeRateLimit(marketRes.message)) {
                     marketRes
                 } else {
+                    sentOrderType = "LIMIT"
                     IndodaxTradeApiV2.createLimitOrderDetailed(
                         apiKey = apiKey, secretKey = secretKey, symbol = pair,
                         side = type, price = execPrice, quantity = quantity, clientOrderId = clientOrderId
@@ -386,7 +414,7 @@ class RealTradeExecutor(
                     if (executedQty <= MIN_EXECUTED_QTY) {
                         onStatusUpdate("BUY terkirim tapi belum FILLED. TP tidak dipasang.")
                         recordFill(pair, type, buyResult.orderId, buyResult.clientOrderId.ifBlank { clientOrderId },
-                            execPrice, quantity, 0.0, "NEW")
+                            execPrice, quantity, 0.0, "NEW", sentOrderType)
                         withContext(Dispatchers.Main) {
                             onResult(true, "BUY berhasil di server $sourceLabel, tapi belum FILLED.")
                         }
@@ -465,7 +493,7 @@ class RealTradeExecutor(
                     agu.analys.util.AppLogManager.trade("RealOrderFilled", "✅ [$sourceLabel REAL FILLED] $pair: Qty $finalExecutedQty @ $priceFmt. Auto Sell: $finalMsg")
                     recordFill(pair, type, buyResult.orderId, buyResult.clientOrderId.ifBlank { clientOrderId },
                         execPrice, quantity, executedQty,
-                        if (executedQty < quantity * 0.99) "PARTIALLY_FILLED" else "FILLED")
+                        if (executedQty < quantity * 0.99) "PARTIALLY_FILLED" else "FILLED", sentOrderType)
                     withContext(Dispatchers.Main) {
                         onResult(true, "BUY berhasil!\nAuto Sell: $finalMsg")
                     }
@@ -480,7 +508,7 @@ class RealTradeExecutor(
                             // Order baru terpasang di orderbook: jangan catat saldo/posisi/jurnal seolah sudah terisi
                             onStatusUpdate("BUY terkirim tapi belum terisi.")
                             recordFill(pair, type, buyResult.orderId, buyResult.clientOrderId.ifBlank { clientOrderId },
-                                execPrice, quantity, 0.0, "NEW")
+                                execPrice, quantity, 0.0, "NEW", sentOrderType)
                             agu.analys.util.AppLogManager.trade("RealOrderPending", "⏳ [$sourceLabel REAL] BUY $pair terkirim, belum terisi. Posisi tidak dicatat.")
                             withContext(Dispatchers.Main) {
                                 onResult(true, "BUY terkirim di server $sourceLabel, tapi belum terisi (posisi belum dicatat).")
@@ -502,7 +530,8 @@ class RealTradeExecutor(
                         // pakai hasil bursa bila tersedia, bukan `quantity` apa adanya.
                         executedQty = if (isBuy) finalExecutedQty
                             else buyResult.executedQty.takeIf { it > MIN_EXECUTED_QTY } ?: quantity,
-                        status = buyResult.status.ifBlank { "FILLED" }
+                        status = buyResult.status.ifBlank { "FILLED" },
+                        orderType = sentOrderType
                     )
                     agu.analys.util.AppLogManager.trade("RealOrderSuccess", "✅ [$sourceLabel REAL] Order $type $pair berhasil dikirim @ $priceFmt: ${buyResult.message}")
                     withContext(Dispatchers.Main) {
@@ -575,7 +604,7 @@ class RealTradeExecutor(
                 )
                 onStatusUpdate(buyResult.message)
                 recordFill(pair, type, buyResult.orderId, buyResult.clientOrderId.ifBlank { clientOrderId },
-                    execPrice, quantity, 0.0, "REJECTED")
+                    execPrice, quantity, 0.0, "REJECTED", sentOrderType)
                 withContext(Dispatchers.Main) {
                     onResult(false, buyResult.message)
                 }

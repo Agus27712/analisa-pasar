@@ -332,6 +332,7 @@ fun TradingViewModel.armPaperExitEngine(
     if (entryPrice <= 0.0 || !entryPrice.isFinite()) return false
 
     val pair = TradingPair.fromCustomSymbol(raw = symbol, exchange = exchange)
+    if (prefs.isGeminiManagedSymbol(exchangeKey, pair.symbol)) return false
     if (!force && PaperAutoTradeRuntime.machineFor(exchangeKey, pair.symbol) != null) return true
 
     val runtime = prefs.scalpingRuntimeConfig

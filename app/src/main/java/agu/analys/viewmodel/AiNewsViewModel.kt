@@ -97,6 +97,8 @@ class AiNewsViewModel(application: Application) : AndroidViewModel(application) 
                     geminiApiKey = effectiveGemini
                 )
                 _newsScreenerState.value = NewsScreenerUiState.Success(result)
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
             } catch (e: Exception) {
                 _newsScreenerState.value = NewsScreenerUiState.Error("Gagal screening berita: ${e.message}")
             }
@@ -131,10 +133,14 @@ class AiNewsViewModel(application: Application) : AndroidViewModel(application) 
             _isGeminiLoading.value = true
             _geminiSummaryText.value = null
             try {
-                val effectiveKey = geminiApiKey?.ifBlank { null } ?: prefs.geminiApiKey
                 _geminiSummaryText.value = GeminiAiService.generateChartSummary24h(
-                    effectiveKey, tick, indicators, signal
+                    apiKey = geminiApiKey.orEmpty(),
+                    tick = tick,
+                    indicators = indicators,
+                    signal = signal
                 )
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
             } catch (e: Exception) {
                 _geminiSummaryText.value = "Gagal analisa AI: ${e.message}"
             } finally {
@@ -152,20 +158,20 @@ class AiNewsViewModel(application: Application) : AndroidViewModel(application) 
             _isGeminiLoading.value = true
             _geminiSummaryText.value = null
             try {
-                val geminiKey = prefs.geminiApiKey
-
                 val prompt = """
                     Analisa koin: $symbol
-                    Harga saat ini: Rp ${String.format(java.util.Locale.US, "%,.0f", price)}
+                    Harga saat ini: ${agu.analys.util.PriceFormatter.formatPrice(price, quoteAsset = agu.analys.util.PriceFormatter.extractQuote(symbol))}
                     RSI M1: ${String.format(java.util.Locale.US, "%.2f", rsi)}
-                    EMA20 M1: ${String.format(java.util.Locale.US, "%,.0f", ema20)}
+                    EMA20 M1: ${agu.analys.util.PriceFormatter.formatPrice(ema20, quoteAsset = agu.analys.util.PriceFormatter.extractQuote(symbol))}
                     Pemicu Masuk/Tahan: ${reasoning.joinToString("; ")}
                     
                     Tolong berikan rekomendasi ringkas (maksimal 3 kalimat) dengan gaya seorang trader ahli profesional: apakah aman beli sekarang, atau tunggu pullback. Tulis dalam bahasa Indonesia yang lugas dan tajam.
                 """.trimIndent()
 
-                val summary = GeminiAiService.generateSimpleText(geminiKey, prompt)
+                val summary = GeminiAiService.generateSimpleText(prompt = prompt)
                 _geminiSummaryText.value = summary
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
             } catch (e: Exception) {
                 _geminiSummaryText.value = "Gagal analisa AI: ${e.message}"
             } finally {

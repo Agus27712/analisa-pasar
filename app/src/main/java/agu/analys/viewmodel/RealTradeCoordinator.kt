@@ -155,6 +155,9 @@ class RealTradeCoordinator(
     fun executeRealTrade(p: String, t: String, pr: Double, a: Double, tp1: Double, tp2: Double, exchange: String? = null, cb: (Boolean, String) -> Unit) =
         executor.executeTrade(p, t, pr, a, tp1, tp2, exchange, cb)
 
+    fun executeMarketRealTrade(p: String, t: String, pr: Double, a: Double, tp1: Double = 0.0, tp2: Double = 0.0, exchange: String? = null, cb: (Boolean, String) -> Unit) =
+        executor.executeTradeWithOrderType(p, t, pr, a, tp1, tp2, exchange, useMarketOrder = true, onResult = cb)
+
     /** Umur maksimal record fill yang masih dianggap milik order terakhir (2 menit). */
     private val FILL_STALE_MS = 120_000L
 
