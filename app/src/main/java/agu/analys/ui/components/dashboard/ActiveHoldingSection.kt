@@ -6,7 +6,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -25,12 +24,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -55,9 +48,10 @@ data class ActiveHoldingItemData(
 )
 
 /**
- * Section HOLDING AKTIF sesuai gambar mockup:
- * - Header "● HOLDING AKTIF"
- * - Cards: Avatar + Symbol & Nama | Live Price & Pill Change% | Mini Sparkline | Trailing Stop % & ● PnL%
+ * Section HOLDING AKTIF ringkas & modern di Dashboard:
+ * - Header "● HOLDING AKTIF (N)" yang bisa di-collapse
+ * - Kartu horizontal ringkas 2 baris (Avatar + Symbol + PnL% | Harga Live + TSL%)
+ *   agar posisi yang dibeli tidak membuat bagian atas Dashboard terlalu tinggi.
  */
 @Composable
 fun ActiveHoldingSection(
@@ -72,14 +66,13 @@ fun ActiveHoldingSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(TvSurfaceVariant.copy(alpha = 0.5f))
-            .padding(vertical = 4.dp)
+            .background(TvSurfaceVariant.copy(alpha = 0.45f))
+            .padding(vertical = 2.dp)
     ) {
-        // Section Header Row: "● HOLDING AKTIF"
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 4.dp),
+                .padding(horizontal = 14.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -96,38 +89,37 @@ fun ActiveHoldingSection(
                         .clip(CircleShape)
                         .background(TvCyan)
                 )
-                Spacer(modifier = Modifier.width(7.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "HOLDING AKTIF",
+                    text = "HOLDING AKTIF (${items.size})",
                     color = TvTextSecondary,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
+                    letterSpacing = 0.7.sp
                 )
             }
 
             IconButton(
                 onClick = { isExpanded = !isExpanded },
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             ) {
                 Icon(
                     imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = if (isExpanded) "Sembunyikan Holding" else "Tampilkan Holding",
                     tint = TvTextSecondary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }
 
-        // Body: Content ketika Expanded
         AnimatedVisibility(
             visible = isExpanded,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(items, key = { "active_holding_${it.pair.symbol}" }) { item ->
@@ -142,11 +134,7 @@ fun ActiveHoldingSection(
 }
 
 /**
- * Kartu Tunggal Posisi Holding Real:
- * - Avatar bulat di kiri, Symbol bold (cth: XRP) + Nama koin (cth: Ripple)
- * - Harga Live besar (cth: Rp 13.245) + Pill persentase (cth: ▲ 2.35%)
- * - Mini Sparkline chart (hijau / merah)
- * - Trailing Stop 3% / 2% | ● PnL%
+ * Kartu Tunggal Posisi Holding Ringkas (2 baris modern).
  */
 @Composable
 fun ActiveHoldingCard(
@@ -164,9 +152,6 @@ fun ActiveHoldingCard(
         else -> 0.0
     }
     val change24h = item.tick?.change24h ?: 0.0
-    // Basis biaya tunggal (2026-10-15): **taker + slippage dua sisi**, sama persis dengan FSM
-    // paper trade. Sebelumnya badge ini memakai selisih harga **bruto**, sehingga selalu lebih
-    // optimistis daripada angka yang diakui mesin exit untuk posisi yang sama.
     val exchangeName = item.position?.exchange?.takeIf { it.isNotBlank() } ?: "TOKOCRYPTO"
     val pnlPct = if (entryPrice > 0.0 && currentPrice > 0.0) {
         val net = agu.analys.config.FeeSchedule.netProfitPctFor(
@@ -192,11 +177,11 @@ fun ActiveHoldingCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         color = TvCardBackground,
-        border = BorderStroke(1.dp, TvBorder),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
         modifier = Modifier
-            .width(215.dp)
+            .widthIn(min = 164.dp, max = 192.dp)
             .wrapContentHeight()
             .clickable(onClick = onClick)
             .testTag("holding_card_${item.pair.symbol}")
@@ -204,35 +189,48 @@ fun ActiveHoldingCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            // Baris 1: Avatar + Symbol & Nama
+            // Baris 1: Avatar + Symbol & Pill PnL%
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                AssetAvatar(baseAsset = item.pair.baseAsset, size = 28.dp)
-                Spacer(modifier = Modifier.width(8.dp))
-                Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    AssetAvatar(baseAsset = item.pair.baseAsset, size = 22.dp)
+                    Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = item.pair.baseAsset.uppercase(),
                         color = TvTextPrimary,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "${item.pair.baseAsset.uppercase()} / ${item.pair.quoteAsset.uppercase()}",
-                        color = TvTextSecondary,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(accentColor.copy(alpha = 0.16f))
+                        .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                ) {
+                    Text(
+                        text = "$pnlSign ${String.format(Locale.US, "%.2f", abs(pnlPct))}%",
+                        color = accentColor,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Baris 2: Harga Live besar & Pill PnL%
+            // Baris 2: Harga Live + TSL badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -241,71 +239,19 @@ fun ActiveHoldingCard(
                 Text(
                     text = if (currentPrice > 0.0) PriceFormatter.formatPrice(currentPrice, quoteAsset = item.pair.quoteAsset) else "...",
                     color = TvTextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
 
-                // Pill Change / PnL (cth: ▲ 2.35% hijau atau ▼ -0.81% merah)
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(accentColor.copy(alpha = 0.16f))
-                        .padding(horizontal = 5.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = "$pnlSign ${String.format(Locale.US, "%.2f", abs(pnlPct))}%",
-                        color = accentColor,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Baris 3: Mini Sparkline 1 Jam (SSOT dari chart detail)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(24.dp)
-            ) {
-                MiniSparkline(
-                    tick = item.tick,
-                    candles = item.candles1h,
-                    lineColor = accentColor
-                )
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Baris 4: Trailing Stop & Dot Floating PnL%
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
                 Text(
-                    text = "Trailing Stop ${String.format(Locale.US, "%.0f", trailingPercent)}%",
+                    text = "TSL ${String.format(Locale.US, "%.0f", trailingPercent)}%",
                     color = TvTextSecondary,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Medium
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1
                 )
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(accentColor)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "${String.format(Locale.US, "%.2f", abs(pnlPct))}%",
-                        color = TvTextSecondary,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
             }
         }
     }

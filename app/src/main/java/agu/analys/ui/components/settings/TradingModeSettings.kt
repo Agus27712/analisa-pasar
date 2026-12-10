@@ -1,14 +1,15 @@
 package agu.analys.ui.components.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.*
@@ -19,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import agu.analys.config.StrategyMode
 import agu.analys.engine.intraday.IntradayConfig
 import agu.analys.engine.intraday.IntradaySensitivityPreset
@@ -28,20 +30,13 @@ import agu.analys.engine.scalping.SensitivityPreset
 import agu.analys.ui.theme.*
 
 /**
- * Pemilih mode strategi PLUS slider sensitifitas milik mode itu sendiri.
- *
- * Sejak 2026-11-01 slider hidup DI DALAM kartu mode yang bersangkutan: dulu kartu pemilih mode
- * menampilkan angka aktif, lalu di bawahnya ada kartu "PARAMETER ENGINE … AKTIF" kedua yang
- * mengulang angka yang sama, dan slider-nya sendiri ada di dialog layar penuh terpisah. Kerangka
- * kedua dan kedua dialog itu dihapus — jangan dibangun ulang (`workplan2.md` §89).
+ * Pemilih mode strategi PLUS popup pengaturan sensitifitas milik mode itu sendiri.
  *
  * Aturan yang dijaga:
  * - Bullet kartu menampilkan config **aktif** (yang benar-benar dipakai engine).
- * - Area di dalam kartu menampilkan **draft**; engine hanya menerima draft setelah
- *   "Simpan & Aktifkan" ditekan. Menutup area = membatalkan draft.
- * - Mode SWING kini punya slider sendiri (`SwingSensitivitySettings`, 18 knob) dengan pola yang
- *   sama: draft sampai "Simpan & Aktifkan", config-nya `SwingConfig`/HOLDER
- *   `SwingRuntimeConfig.current`.
+ * - Ketika kartu strategi diklik, pengaturan slider dibuka sebagai **popup Dialog** (bukan
+ *   memanjang ke bawah di dalam daftar) berisi **draft**; engine hanya menerima draft setelah
+ *   "Simpan & Aktifkan" ditekan. Menutup popup = membatalkan draft.
  */
 @Composable
 fun TradingModeSettings(
@@ -73,7 +68,7 @@ fun TradingModeSettings(
     Column {
         SectionHeader("MODE ANALISIS TRADING")
         Text(
-            "Sesuaikan strategi perhitungan engine sinyal and timeframe aktif.",
+            "Ketuk salah satu kartu strategi untuk mengatur slider dan mengaktifkannya.",
             color = TvTextSecondary,
             fontSize = 11.sp
         )
@@ -85,7 +80,6 @@ fun TradingModeSettings(
             tagBg = TvGreen.copy(alpha = 0.15f),
             tagFg = TvGreen,
             isSelected = strategyMode == StrategyMode.SCALPING,
-            expanded = expandedMode == StrategyMode.SCALPING,
             expandLabel = "Atur sensitifitas scalping",
             desc = "Mencari peluang BUY jangka pendek (1M – 15M) secara agresif dengan eksekusi cepat dan filter MTF.",
             bullets = listOf(
@@ -97,33 +91,8 @@ fun TradingModeSettings(
                 "Orderbook: tekanan beli ${String.format(java.util.Locale.US, "%.2f", scalpingConfig.buyPressureBreakout)}x · ${String.format(java.util.Locale.US, "%.2f", scalpingConfig.buyPressureRetest)}x · Slippage ${String.format(java.util.Locale.US, "%.2f", scalpingConfig.slippagePct)}%",
                 "Struktur: breakout ${String.format(java.util.Locale.US, "%.3f", scalpingConfig.breakoutAboveFactor)} · retest ${String.format(java.util.Locale.US, "%.3f", scalpingConfig.retestAboveFactor)} · pullback support ${String.format(java.util.Locale.US, "%.1f", scalpingConfig.pullbackSupportMaxDistPct)}%"
             ),
-            onClick = {
-                onExpandedChange(
-                    if (expandedMode == StrategyMode.SCALPING) null else StrategyMode.SCALPING
-                )
-            }
-        ) {
-            Text(
-                "Nilai di bawah masih draft. Engine Scalping menerima nilai ini setelah tombol Simpan & Aktifkan ditekan.",
-                color = TvTextSecondary,
-                fontSize = 10.sp,
-                lineHeight = 14.sp
-            )
-            Spacer(Modifier.height(10.dp))
-            ScalpingSensitivitySettings(
-                config = draftScalpingConfig,
-                activePreset = draftScalpingPreset,
-                onConfigChange = onDraftScalpingChange,
-                onPresetChange = onDraftScalpingPresetChange
-            )
-            Spacer(Modifier.height(14.dp))
-            PaperAutoTradeSettings(
-                config = draftPaperAuto,
-                onChange = onDraftPaperAutoChange
-            )
-            Spacer(Modifier.height(12.dp))
-            SaveAndActivateButton(onClick = onSaveScalping)
-        }
+            onClick = { onExpandedChange(StrategyMode.SCALPING) }
+        )
 
         Spacer(Modifier.height(10.dp))
 
@@ -133,7 +102,6 @@ fun TradingModeSettings(
             tagBg = TvBlue.copy(alpha = 0.15f),
             tagFg = TvBlue,
             isSelected = strategyMode == StrategyMode.SWING,
-            expanded = expandedMode == StrategyMode.SWING,
             expandLabel = "Atur sensitifitas swing",
             desc = "Menganalisis trend jangka menengah (1H – 1D) untuk posisi swing yang lebih tenang.",
             bullets = listOf(
@@ -143,28 +111,8 @@ fun TradingModeSettings(
                 "Stop Loss: buffer ${fmtNum(swingConfig.slBufferAtrRejection, 2)}× ATR, jarak ${fmtNum(swingConfig.slMinDistancePct, 1)}–${fmtNum(swingConfig.slMaxDistancePct, 1)}%",
                 "Target: ${fmtNum(swingConfig.tp1AtrMult, 1)}× / ${fmtNum(swingConfig.tp2AtrMult, 1)}× ATR · Slippage ${fmtNum(swingConfig.slippagePct, 2)}%"
             ),
-            onClick = {
-                onExpandedChange(
-                    if (expandedMode == StrategyMode.SWING) null else StrategyMode.SWING
-                )
-            }
-        ) {
-            Text(
-                "Nilai di bawah masih draft. Engine Swing menerima nilai ini setelah tombol Simpan & Aktifkan ditekan.",
-                color = TvTextSecondary,
-                fontSize = 10.sp,
-                lineHeight = 14.sp
-            )
-            Spacer(Modifier.height(10.dp))
-            SwingSensitivitySettings(
-                config = draftSwingConfig,
-                activePreset = draftSwingPreset,
-                onConfigChange = onDraftSwingChange,
-                onPresetChange = onDraftSwingPresetChange
-            )
-            Spacer(Modifier.height(12.dp))
-            SaveAndActivateButton(onClick = onSaveSwing)
-        }
+            onClick = { onExpandedChange(StrategyMode.SWING) }
+        )
 
         Spacer(Modifier.height(10.dp))
 
@@ -174,7 +122,6 @@ fun TradingModeSettings(
             tagBg = Color(0xFFA5B4FC).copy(alpha = 0.18f),
             tagFg = Color(0xFFA5B4FC),
             isSelected = strategyMode == StrategyMode.OFFICE_DAILY,
-            expanded = expandedMode == StrategyMode.OFFICE_DAILY,
             expandLabel = "Atur sensitifitas intraday",
             desc = "Trading harian disiplin sesi (Open Pagi 06:00-11:29 WIB, Close Malam 19:30-23:29 WIB). Batas akhir fase milik fase berikutnya: 11:30 Siang, 15:30 Sore, 19:30 Close Malam, 23:30 Istirahat. Menggunakan histori harga panjang & filter anti-flash dump.",
             bullets = listOf(
@@ -185,27 +132,181 @@ fun TradingModeSettings(
                 "Stop Loss ${fmtNum(intradayConfig.minSlPct, 1)}–${fmtNum(intradayConfig.maxSlPct, 1)}% · lantai biaya ${fmtNum(intradayConfig.minSlFrictionMultiple, 1)}x",
                 "TP1 cap ${fmtNum(intradayConfig.maxTp1Pct, 1)}% · Net R:R TP1 min ${fmtNum(intradayConfig.minNetRrTp1, 2)}x"
             ),
-            onClick = {
-                onExpandedChange(
-                    if (expandedMode == StrategyMode.OFFICE_DAILY) null else StrategyMode.OFFICE_DAILY
-                )
+            onClick = { onExpandedChange(StrategyMode.OFFICE_DAILY) }
+        )
+    }
+
+    if (expandedMode != null) {
+        val (popupTitle, popupTag, popupColor) = when (expandedMode) {
+            StrategyMode.SCALPING -> Triple("SCALPING", "AGGRESSIVE SCALPING", TvGreen)
+            StrategyMode.SWING -> Triple("SWING", "ANALISIS TREND", TvBlue)
+            StrategyMode.OFFICE_DAILY -> Triple("INTRADAY", "OPEN PAGI · CLOSE MALAM", Color(0xFFA5B4FC))
+        }
+
+        StrategyConfigPopupDialog(
+            title = popupTitle,
+            tag = popupTag,
+            accentColor = popupColor,
+            onDismiss = { onExpandedChange(null) },
+            onSave = {
+                when (expandedMode) {
+                    StrategyMode.SCALPING -> onSaveScalping()
+                    StrategyMode.SWING -> onSaveSwing()
+                    StrategyMode.OFFICE_DAILY -> onSaveIntraday()
+                }
             }
         ) {
-            Text(
-                "Nilai di bawah masih draft. Engine Intraday menerima nilai ini setelah tombol Simpan & Aktifkan ditekan.",
-                color = TvTextSecondary,
-                fontSize = 10.sp,
-                lineHeight = 14.sp
-            )
-            Spacer(Modifier.height(10.dp))
-            IntradaySensitivitySettings(
-                config = draftIntradayConfig,
-                activePreset = draftIntradayPreset,
-                onConfigChange = onDraftIntradayChange,
-                onPresetChange = onDraftIntradayPresetChange
-            )
-            Spacer(Modifier.height(12.dp))
-            SaveAndActivateButton(onClick = onSaveIntraday)
+            when (expandedMode) {
+                StrategyMode.SCALPING -> {
+                    Text(
+                        "Nilai di bawah masih draft. Engine Scalping menerima nilai ini setelah tombol Simpan & Aktifkan ditekan.",
+                        color = TvTextSecondary,
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    ScalpingSensitivitySettings(
+                        config = draftScalpingConfig,
+                        activePreset = draftScalpingPreset,
+                        onConfigChange = onDraftScalpingChange,
+                        onPresetChange = onDraftScalpingPresetChange
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    PaperAutoTradeSettings(
+                        config = draftPaperAuto,
+                        onChange = onDraftPaperAutoChange
+                    )
+                }
+
+                StrategyMode.SWING -> {
+                    Text(
+                        "Nilai di bawah masih draft. Engine Swing menerima nilai ini setelah tombol Simpan & Aktifkan ditekan.",
+                        color = TvTextSecondary,
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    SwingSensitivitySettings(
+                        config = draftSwingConfig,
+                        activePreset = draftSwingPreset,
+                        onConfigChange = onDraftSwingChange,
+                        onPresetChange = onDraftSwingPresetChange
+                    )
+                }
+
+                StrategyMode.OFFICE_DAILY -> {
+                    Text(
+                        "Nilai di bawah masih draft. Engine Intraday menerima nilai ini setelah tombol Simpan & Aktifkan ditekan.",
+                        color = TvTextSecondary,
+                        fontSize = 10.sp,
+                        lineHeight = 14.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    IntradaySensitivitySettings(
+                        config = draftIntradayConfig,
+                        activePreset = draftIntradayPreset,
+                        onConfigChange = onDraftIntradayChange,
+                        onPresetChange = onDraftIntradayPresetChange
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StrategyConfigPopupDialog(
+    title: String,
+    tag: String,
+    accentColor: Color,
+    onDismiss: () -> Unit,
+    onSave: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.86f),
+            shape = RoundedCornerShape(16.dp),
+            color = TvCardBackground,
+            border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.55f))
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Header Popup
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(TvSurfaceVariant.copy(alpha = 0.7f))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "PENGATURAN $title",
+                            color = TvTextPrimary,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Black
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = tag,
+                            color = accentColor,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Tutup",
+                            tint = TvTextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                HorizontalDivider(color = TvBorder.copy(alpha = 0.6f), thickness = 0.5.dp)
+
+                // Body Scrollable
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+                    content = content
+                )
+
+                HorizontalDivider(color = TvBorder.copy(alpha = 0.6f), thickness = 0.5.dp)
+
+                // Footer Sticky
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(TvSurfaceVariant.copy(alpha = 0.5f))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .weight(0.38f)
+                            .height(44.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+                    ) {
+                        Text("Batal", color = TvTextSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(modifier = Modifier.weight(0.62f)) {
+                        SaveAndActivateButton(onClick = onSave)
+                    }
+                }
+            }
         }
     }
 }
@@ -246,15 +347,15 @@ fun ModeOptionCard(
     tagBg: Color,
     tagFg: Color,
     isSelected: Boolean,
-    expanded: Boolean = false,
     expandLabel: String? = null,
     desc: String,
     bullets: List<String>,
-    onClick: () -> Unit,
-    content: (@Composable ColumnScope.() -> Unit)? = null
+    onClick: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = if (isSelected) TvSurfaceVariant else TvCardBackground),
         border = androidx.compose.foundation.BorderStroke(
@@ -263,84 +364,69 @@ fun ModeOptionCard(
         )
     ) {
         Column(Modifier.padding(14.dp)) {
-            // Klik hanya di blok header + bullet: area isi berisi slider dan tombol, jadi kartu
-            // tidak boleh tertutup ketika pengguna menyentuh kontrol di dalamnya.
-            Column(modifier = Modifier.clickable { onClick() }) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (isSelected) TvTextPrimary else TvTextSecondary)
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .background(tagBg, RoundedCornerShape(4.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(tag, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = tagFg)
-                        }
-                    }
-                    if (isSelected) {
-                        Icon(Icons.Filled.CheckCircle, contentDescription = "Terpilih", tint = tagFg, modifier = Modifier.size(18.dp))
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
-                Text(desc, fontSize = 11.sp, color = TvTextSecondary, lineHeight = 15.sp)
-                Spacer(Modifier.height(8.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    bullets.forEach { bullet ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                Modifier
-                                    .size(4.dp)
-                                    .background(if (isSelected) tagFg else TvTextSecondary, RoundedCornerShape(50))
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(bullet, fontSize = 10.sp, color = if (isSelected) TvTextPrimary else TvTextSecondary)
-                        }
-                    }
-                }
-
-                if (expandLabel != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(title, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = if (isSelected) TvTextPrimary else TvTextSecondary)
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .background(tagBg, RoundedCornerShape(4.dp))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
-                        Icon(
-                            Icons.Default.Tune,
-                            contentDescription = null,
-                            tint = tagFg,
-                            modifier = Modifier.size(14.dp)
+                        Text(tag, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = tagFg)
+                    }
+                }
+                if (isSelected) {
+                    Icon(Icons.Filled.CheckCircle, contentDescription = "Terpilih", tint = tagFg, modifier = Modifier.size(18.dp))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(desc, fontSize = 11.sp, color = TvTextSecondary, lineHeight = 15.sp)
+            Spacer(Modifier.height(8.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                bullets.forEach { bullet ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            Modifier
+                                .size(4.dp)
+                                .background(if (isSelected) tagFg else TvTextSecondary, RoundedCornerShape(50))
                         )
-                        Text(
-                            expandLabel,
-                            color = tagFg,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Icon(
-                            if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = tagFg,
-                            modifier = Modifier.size(16.dp)
-                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(bullet, fontSize = 10.sp, color = if (isSelected) TvTextPrimary else TvTextSecondary)
                     }
                 }
             }
 
-            if (content != null) {
-                AnimatedVisibility(visible = expanded) {
-                    Column {
-                        Spacer(Modifier.height(12.dp))
-                        HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
-                        Spacer(Modifier.height(12.dp))
-                        content()
-                    }
+            if (expandLabel != null) {
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Tune,
+                        contentDescription = null,
+                        tint = tagFg,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        expandLabel,
+                        color = tagFg,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = tagFg,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }
