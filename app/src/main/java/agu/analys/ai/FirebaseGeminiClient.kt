@@ -24,23 +24,28 @@ import org.json.JSONObject
  * Klien tunggal Gemini REST API menggunakan API Key langsung (tanpa Firebase App Check).
  *
  * Mendukung teks bebas ([generateText]) dan keputusan trading terstruktur JSON
- * ([generateTradingDecision]) dengan failover otomatis ke [FALLBACK_MODEL] pada error transien
- * (timeout, HTTP 429 kuota, atau 500/503/504 overload).
+ * ([generateTradingDecision]) dengan rantai failover berurutan ke model berikutnya apabila
+ * model sebelumnya gagal (timeout, HTTP 404/429/500/502/503/504, atau gangguan jaringan).
  */
 object FirebaseGeminiClient {
 
     private const val TAG = "FirebaseGeminiClient"
-    const val PRIMARY_MODEL = "gemini-3.8-flash"
-    const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
+    const val PRIMARY_MODEL = "gemini-4-hydrogen"
+    const val FALLBACK_MODEL = "gemini-3.8-flash"
+    val MODEL_FALLBACK_CHAIN = listOf(
+        PRIMARY_MODEL,
+        FALLBACK_MODEL,
+        "gemini-3.6-flash",
+        "gemini-3.5-flash-lite"
+    )
 
     private const val BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-    private const val PRIMARY_TIMEOUT_MS = 30_000L
-    private const val FALLBACK_TIMEOUT_MS = 30_000L
+    private const val PER_MODEL_TIMEOUT_MS = 25_000L
     private const val MAX_OUTPUT_TOKENS = 8192
 
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
-    private val TRANSIENT_HTTP_CODES = setOf(429, 500, 503, 504)
-    private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+    private val RETRYABLE_NEXT_MODEL_CODES = setOf(404, 429, 500, 502, 503, 504)
+    private val RETRYABLE_ERROR_PHRASES = listOf(
         "unavailable",
         "overloaded",
         "high demand",
@@ -49,13 +54,15 @@ object FirebaseGeminiClient {
         "quota",
         "rate limit",
         "too many requests",
-        "deadline exceeded"
+        "deadline exceeded",
+        "not found",
+        "not available"
     )
 
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(35, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(15, TimeUnit.SECONDS)
             .build()
     }
@@ -183,7 +190,6 @@ object FirebaseGeminiClient {
     private fun buildRequestBody(
         prompt: String,
         systemInstruction: String?,
-        temperature: Float,
         responseSchema: JSONObject? = null
     ): JSONObject {
         val contents = JSONArray().put(
@@ -253,45 +259,55 @@ object FirebaseGeminiClient {
         }
     }
 
-    private fun isTransientAiFailure(e: Exception): Boolean {
+    private fun shouldTryNextModel(e: Exception): Boolean {
         if (e is GeminiApiException) {
-            if (e.httpCode in TRANSIENT_HTTP_CODES) return true
             val msg = e.message.orEmpty().lowercase()
-            return TRANSIENT_SERVER_ERROR_PHRASES.any { it in msg }
+            if ("api key not valid" in msg || "api_key_invalid" in msg) {
+                return false
+            }
+            if (e.httpCode in RETRYABLE_NEXT_MODEL_CODES) return true
+            return RETRYABLE_ERROR_PHRASES.any { it in msg }
         }
-        return e is IOException
+        return e is IOException || e is IllegalStateException
     }
 
     private suspend fun <T> runWithFallback(
         block: suspend (String) -> T
     ): T {
-        try {
-            return withTimeout(PRIMARY_TIMEOUT_MS) { block(PRIMARY_MODEL) }
-        } catch (e: TimeoutCancellationException) {
-            currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Model utama $PRIMARY_MODEL timeout setelah ${PRIMARY_TIMEOUT_MS}ms; beralih ke $FALLBACK_MODEL", e)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (!isTransientAiFailure(e)) {
+        var lastError: Exception? = null
+        for ((index, modelName) in MODEL_FALLBACK_CHAIN.withIndex()) {
+            try {
+                return withTimeout(PER_MODEL_TIMEOUT_MS) { block(modelName) }
+            } catch (e: TimeoutCancellationException) {
+                currentCoroutineContext().ensureActive()
+                lastError = e
+                Log.w(TAG, "Model $modelName timeout setelah ${PER_MODEL_TIMEOUT_MS}ms", e)
+            } catch (e: CancellationException) {
                 throw e
+            } catch (e: Exception) {
+                if (!shouldTryNextModel(e)) {
+                    throw e
+                }
+                lastError = e
+                Log.w(TAG, "Model $modelName gagal (${e.message})", e)
             }
-            Log.w(TAG, "Model utama $PRIMARY_MODEL gagal transien (${e.message}); beralih ke $FALLBACK_MODEL", e)
+            if (index < MODEL_FALLBACK_CHAIN.lastIndex) {
+                Log.i(TAG, "Beralih ke model fallback berikutnya: ${MODEL_FALLBACK_CHAIN[index + 1]}")
+            }
         }
-        return withTimeout(FALLBACK_TIMEOUT_MS) { block(FALLBACK_MODEL) }
+        throw lastError ?: IllegalStateException("Semua model Gemini gagal merespons.")
     }
 
     suspend fun generateText(
         prompt: String,
         systemInstruction: String? = null,
-        temperature: Float = 0.45f,
+        @Suppress("UNUSED_PARAMETER") temperature: Float = 0.45f,
         apiKey: String? = null
     ): TextGenerationResult {
         val resolvedKey = resolveApiKey(apiKey)
         val body = buildRequestBody(
             prompt = prompt,
-            systemInstruction = systemInstruction,
-            temperature = temperature
+            systemInstruction = systemInstruction
         )
         return runWithFallback { usedModel ->
             val output = executeGenerateContent(resolvedKey, usedModel, body)
@@ -315,7 +331,6 @@ object FirebaseGeminiClient {
         val body = buildRequestBody(
             prompt = prompt,
             systemInstruction = systemInstruction,
-            temperature = 0.25f,
             responseSchema = buildTradingDecisionSchemaJson()
         )
         return runWithFallback { usedModel ->
