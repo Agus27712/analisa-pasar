@@ -65,10 +65,10 @@ object NewsAiScreenerService {
         }.joinToString("\n")
 
         var usedModel = FirebaseGeminiClient.PRIMARY_MODEL
-        var providerLabel = "Firebase AI Logic · Gemini"
+        var providerLabel = "Gemini API"
         var rawResponse = ""
 
-        val geminiRes = callGeminiFirebase(sampleWhitelist, headlinesText)
+        val geminiRes = callGeminiFirebase(sampleWhitelist, headlinesText, geminiApiKey)
         rawResponse = geminiRes.first
         usedModel = geminiRes.second
 
@@ -106,7 +106,8 @@ object NewsAiScreenerService {
 
     private suspend fun callGeminiFirebase(
         indodaxCoins: String,
-        headlines: String
+        headlines: String,
+        geminiApiKey: String = ""
     ): Pair<String, String> {
         val systemInstruction = """
 Anda adalah Quantitative Research Analyst & Crypto Market Intelligence untuk pasar Spot.
