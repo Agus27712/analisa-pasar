@@ -161,6 +161,7 @@ dependencies {
   implementation(libs.firebase.ai)
   implementation(libs.firebase.appcheck.recaptcha)
   implementation(libs.firebase.appcheck.debug)
+  implementation(libs.androidx.fragment.ktx)
   ksp(libs.androidx.room.compiler)
   testImplementation(libs.junit)
   testImplementation("org.json:json:20240303")
