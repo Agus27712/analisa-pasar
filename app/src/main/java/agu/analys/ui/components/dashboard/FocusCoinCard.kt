@@ -1,44 +1,36 @@
 package agu.analys.ui.components.dashboard
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import agu.analys.data.OrderBookDepthCache
 import agu.analys.model.AISignalState
 import agu.analys.model.CoinBadge
 import agu.analys.model.MarketTick
-import agu.analys.model.SignalAction
 import agu.analys.model.TradingPair
 import agu.analys.model.WorthCoinInfo
 import agu.analys.ui.theme.*
 import agu.analys.util.PriceFormatter
-import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 enum class FocusSignalType {
     BUY,
@@ -55,9 +47,7 @@ data class FocusCoinCardData(
     val badges: List<CoinBadge>,
     val isFavorite: Boolean,
     val maxVolume: Double = 1.0,
-    val isTopPicked: Boolean = false,
-    val isAgentSelected: Boolean = false,
-    val agentSelectionReason: String? = null
+    val isTopPicked: Boolean = false
 )
 
 @Composable
@@ -74,41 +64,27 @@ fun FocusCoinCard(
     val high24h = tick?.high24h ?: 0.0
     val low24h = tick?.low24h ?: 0.0
 
-    // Evaluasi Sinyal & Confidence secara real:
     val (signalType, confidence, _) = remember(data) {
         evaluateSignalReal(data)
     }
 
-    // Format Timestamp "xs ago"
     val timestampText = remember(tick?.timestamp) {
         val ts = tick?.timestamp ?: 0L
-        if (ts <= 0L) "10s ago" else formatTimeAgo(ts)
+        if (ts <= 0L) "Baru saja" else formatTimeAgo(ts)
     }
 
     val isStrongSignal = signalType == FocusSignalType.BUY && confidence >= 60
 
-    val primaryGreen = TvGreen
-    val primaryRed = TvRed
-    val primaryCyan = TvCyan
-    val textSec = TvTextSecondary
-    val borderCol = TvBorder
-    val cardBg = if (data.isAgentSelected) {
-        lerp(TvCardBackground, TvAmber, 0.08f)
+    val cardBorder = if (isStrongSignal || data.isTopPicked) {
+        BorderStroke(1.dp, TvCyan.copy(alpha = 0.45f))
     } else {
-        TvCardBackground
-    }
-
-    // Border: Pilihan agen pakai emas (TvAmber 2dp), kartu BUY utama pakai cyan, lainnya border theme
-    val cardBorder = when {
-        data.isAgentSelected -> BorderStroke(2.dp, TvAmber)
-        isStrongSignal || data.isTopPicked -> BorderStroke(1.2.dp, primaryCyan)
-        else -> BorderStroke(1.dp, borderCol)
+        BorderStroke(1.dp, TvBorder)
     }
 
     val changeColor = when {
-        change24h > 0.0 -> primaryGreen
-        change24h < 0.0 -> primaryRed
-        else -> textSec
+        change24h > 0.0 -> TvGreen
+        change24h < 0.0 -> TvRed
+        else -> TvTextSecondary
     }
 
     val changeSign = when {
@@ -118,8 +94,8 @@ fun FocusCoinCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = cardBg,
+        shape = RoundedCornerShape(14.dp),
+        color = TvCardBackground,
         border = cardBorder,
         modifier = modifier
             .fillMaxWidth()
@@ -129,167 +105,140 @@ fun FocusCoinCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            if (data.isAgentSelected) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .background(TvAmber.copy(alpha = 0.16f), RoundedCornerShape(6.dp))
-                            .border(1.dp, TvAmber.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                            .testTag("agent_selected_badge_${data.pair.symbol}"),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = "Pilihan Agen",
-                            tint = TvAmber,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "PILIHAN AGEN",
-                            color = TvAmber,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 0.5.sp
-                        )
-                    }
-                    val reason = data.agentSelectionReason?.trim().orEmpty()
-                    if (reason.isNotEmpty()) {
-                        Text(
-                            text = reason,
-                            color = TvTextSecondary,
-                            fontSize = 10.5.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-            // ================= Baris 1: Symbol & Nama | Live Price & Change 24h =================
+            // Baris 1: Avatar + Nama Pair | Harga + Change 24H + Favorit
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Kiri: Avatar + Symbol & Nama
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f, fill = false)
+                    modifier = Modifier.weight(1f)
                 ) {
-                    AssetAvatar(baseAsset = data.pair.baseAsset, size = 32.dp)
-                    Spacer(modifier = Modifier.width(8.dp))
+                    AssetAvatar(baseAsset = data.pair.baseAsset, iconUrl = data.pair.iconUrl, size = 36.dp)
+                    Spacer(modifier = Modifier.width(12.dp))
                     Column {
-                        Text(
-                            text = "${data.pair.baseAsset.uppercase()}/${data.pair.quoteAsset.uppercase()}",
-                            color = TvTextPrimary,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(modifier = Modifier.height(1.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "${data.pair.baseAsset.uppercase()}/${data.pair.quoteAsset.uppercase()}",
+                                color = TvTextPrimary,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            if (isStrongSignal) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(TvCyan.copy(alpha = 0.14f))
+                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                ) {
+                                    Text(
+                                        text = "BUY",
+                                        color = TvCyan,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = data.pair.displayName.ifBlank { data.pair.baseAsset.uppercase() },
-                            color = textSec,
+                            color = TvTextSecondary,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Normal,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Kanan: Harga Live & Change 24h
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        text = if (price > 0.0) PriceFormatter.formatPrice(price, quoteAsset = data.pair.quoteAsset) else "...",
-                        color = TvTextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "$changeSign ${String.format(Locale.US, "%.2f", abs(change24h))}%",
-                        color = changeColor,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            text = if (price > 0.0) PriceFormatter.formatPrice(price, quoteAsset = data.pair.quoteAsset) else "—",
+                            color = TvTextPrimary,
+                            style = MonoNumberStyle.copy(fontSize = 15.5.sp, fontWeight = FontWeight.Bold),
+                            maxLines = 1
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(changeColor.copy(alpha = 0.12f))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "$changeSign ${String.format(Locale.US, "%.2f", abs(change24h))}%",
+                                color = changeColor,
+                                style = MonoNumberStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    IconButton(onClick = onToggleFavorite) {
+                        Icon(
+                            imageVector = if (data.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                            contentDescription = "Favorit ${data.pair.baseAsset}",
+                            tint = if (data.isFavorite) TvAmber else TvTextMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // ================= Baris 2: High & Low (Kiri) | Volume & Timestamp (Kanan) =================
+            // Baris 2: Strip Metrik Minimalis (High/Low 24H | Volume | Update)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(TvSurfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(TvSurfaceVariant.copy(alpha = 0.45f))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                // Kolom Kiri: High & Low 24 Jam
-                Column(
-                    modifier = Modifier.weight(1.3f, fill = false)
-                ) {
+                Column(modifier = Modifier.weight(1.25f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "High: ",
-                            color = textSec,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Text("H ", color = TvTextMuted, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
                         Text(
                             text = if (high24h > 0.0) PriceFormatter.formatPrice(high24h, quoteAsset = data.pair.quoteAsset) else "—",
-                            color = primaryGreen,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
+                            color = TvGreen,
+                            style = MonoNumberStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                     Spacer(modifier = Modifier.height(2.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Low:  ",
-                            color = textSec,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Text("L ", color = TvTextMuted, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
                         Text(
                             text = if (low24h > 0.0) PriceFormatter.formatPrice(low24h, quoteAsset = data.pair.quoteAsset) else "—",
-                            color = primaryRed,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1
+                            color = TvRed,
+                            style = MonoNumberStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Kolom Kanan: Volume & Timestamp 🕒
                 Column(
                     horizontalAlignment = Alignment.End,
-                    modifier = Modifier.weight(0.9f, fill = false)
+                    modifier = Modifier.weight(0.95f)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "Vol: ",
-                            color = textSec,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Text("Vol ", color = TvTextMuted, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
                         Text(
                             text = formatCardVolume(volume),
                             color = TvTextPrimary,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = MonoNumberStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
                             maxLines = 1
                         )
                     }
@@ -300,14 +249,14 @@ fun FocusCoinCard(
                     ) {
                         Text(
                             text = timestampText,
-                            color = textSec,
+                            color = TvTextMuted,
                             fontSize = 10.5.sp
                         )
-                        Spacer(modifier = Modifier.width(3.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                         Icon(
                             imageVector = Icons.Outlined.Schedule,
                             contentDescription = null,
-                            tint = textSec,
+                            tint = TvTextMuted,
                             modifier = Modifier.size(11.dp)
                         )
                     }

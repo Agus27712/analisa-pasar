@@ -1,9 +1,9 @@
 package agu.analys.ui.screens
 
-import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,12 +16,13 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,7 +38,6 @@ import agu.analys.engine.swing.SwingSensitivityPreset
 import agu.analys.ui.components.security.SecurityPinDialog
 import agu.analys.ui.components.security.SetupRealApiDialog
 import agu.analys.ui.components.settings.*
-import agu.analys.bridge.OmpBridgeInstaller
 import agu.analys.ui.theme.*
 import agu.analys.util.AppPreferences
 import agu.analys.viewmodel.*
@@ -104,7 +104,6 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
 
     var showSetupRealApiDialog by remember { mutableStateOf(false) }
     var showPinDialog by remember { mutableStateOf(false) }
-    var ompPrepared by remember { mutableStateOf<agu.analys.bridge.OmpBridgeInstaller.Prepared?>(null) }
     var pinDialogAction by remember { mutableStateOf(PinDialogAction.TOGGLE_REAL_BUY) }
     var pinDialogError by remember { mutableStateOf<String?>(null) }
     var pendingRealBuyToggle by remember { mutableStateOf(false) }
@@ -205,76 +204,85 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
             .background(TvBackground)
     ) {
         // TOP APP BAR
-        Surface(
-            color = TvSurface,
-            shadowElevation = 2.dp,
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = {
-                        if (expandedMode != null) {
-                            expandedMode = null
-                        } else if (activeCategory != null) {
-                            activeCategory = null
-                        } else {
-                            onBack()
+        Surface(color = TvBackground) {
+            Column {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(horizontal = 8.dp, vertical = 8.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        IconButton(
+                            onClick = {
+                                if (expandedMode != null) {
+                                    expandedMode = null
+                                } else if (activeCategory != null) {
+                                    activeCategory = null
+                                } else {
+                                    onBack()
+                                }
+                            },
+                            modifier = Modifier.testTag("settings_back_button")
+                        ) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Kembali",
+                                tint = TvTextPrimary,
+                                modifier = Modifier.size(22.dp)
+                            )
                         }
-                    }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali",
-                            tint = TvTextPrimary,
-                            modifier = Modifier.size(24.dp)
-                        )
+                        Spacer(Modifier.width(4.dp))
+                        Column {
+                            Text(
+                                text = activeCategory?.title ?: "Pengaturan",
+                                color = TvTextPrimary,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (activeCategory != null) "Sub-pengaturan kategori" else "Sistem, strategi, tema & keamanan",
+                                color = TvTextSecondary,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                    Spacer(Modifier.width(4.dp))
-                    Column {
-                        Text(
-                            text = activeCategory?.title ?: "Pengaturan",
-                            color = TvTextPrimary,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            text = if (activeCategory != null) "Sub-pengaturan kategori" else "Sistem, tema, watchlist & akun",
-                            color = TvTextSecondary,
-                            fontSize = 11.sp
-                        )
-                    }
-                }
 
-                if (activeCategory != null) {
-                    Button(
-                        onClick = { saveAllSettings(true) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (saved) TvGreen.copy(alpha = 0.2f) else TvGreen
-                        ),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(34.dp)
-                    ) {
-                        Icon(
-                            if (saved) Icons.Default.CheckCircle else Icons.Default.Save,
-                            contentDescription = null,
-                            tint = if (saved) TvGreen else Color.Black,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            if (saved) "Tersimpan" else "Simpan",
-                            color = if (saved) TvGreen else Color.Black,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    if (activeCategory != null) {
+                        Button(
+                            onClick = { saveAllSettings(true) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (saved) TvGreen.copy(alpha = 0.18f) else TvGreen
+                            ),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            modifier = Modifier
+                                .height(38.dp)
+                                .testTag("settings_save_top_button")
+                        ) {
+                            Icon(
+                                if (saved) Icons.Default.CheckCircle else Icons.Default.Save,
+                                contentDescription = null,
+                                tint = if (saved) TvGreen else Color.Black,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (saved) "Tersimpan" else "Simpan",
+                                color = if (saved) TvGreen else Color.Black,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
+                HorizontalDivider(color = TvBorder.copy(alpha = 0.7f), thickness = 1.dp)
             }
         }
 
@@ -294,86 +302,128 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
         ) { category ->
             if (category == null) {
                 // OVERVIEW PREFERENCE GROUPS
+                val activeNotificationChannels = listOf(
+                    isNotifyPriceAlertsEnabled,
+                    isNotifyCandidateBuyEnabled,
+                    isNotifyTrailingStopEnabled,
+                    isNotifyEmergencyExitEnabled
+                ).count { it }
+
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
                 ) {
-                    // Quick Status Banner
-                    Card(
+                    // Bento Status Header (2-Column Dark Minimalis)
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                        val modeColor = if (isRealBuyMode) TvRed else TvGreen
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                            color = TvCardBackground,
+                            border = BorderStroke(1.dp, modeColor.copy(alpha = 0.35f))
                         ) {
-                            Column {
+                            Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
-                                    "RINGKASAN STATUS SISTEM",
+                                    text = "MODE EKSEKUSI",
                                     color = TvTextSecondary,
                                     fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.7.sp
                                 )
-                                Spacer(Modifier.height(3.dp))
+                                Spacer(Modifier.height(6.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         modifier = Modifier
                                             .size(8.dp)
-                                            .background(if (isRealBuyMode) TvRed else TvGreen, CircleShape)
+                                            .background(modeColor, CircleShape)
                                     )
-                                    Spacer(Modifier.width(6.dp))
+                                    Spacer(Modifier.width(7.dp))
                                     Text(
-                                        text = if (isRealBuyMode) "MODE REAL ${selectedSource.label.uppercase()}" else "MODE SIMULASI MURNI",
-                                        color = if (isRealBuyMode) TvRed else TvGreen,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Black
+                                        text = if (isRealBuyMode) "MODE REAL" else "SIMULASI",
+                                        color = modeColor,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.ExtraBold
                                     )
                                 }
-                            }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("Tema: ${currentThemeStyle.displayName.substringBefore(" ")}", color = TvBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(4.dp))
                                 Text(
-                                    "${strategyMode.name} · ${watchlistPairs.size} Pair Watchlist",
+                                    text = if (isRealBuyMode) "Order langsung ${selectedSource.label}" else "Paper trade tanpa dana riil",
                                     color = TvTextSecondary,
-                                    fontSize = 10.sp
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+
+                        Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(14.dp),
+                            color = TvCardBackground,
+                            border = BorderStroke(1.dp, TvBorder)
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = "BURSA & STRATEGI",
+                                    color = TvTextSecondary,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    letterSpacing = 0.7.sp
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Text(
+                                    text = "${selectedSource.label} · ${strategyMode.name}",
+                                    color = TvCyan,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = "${watchlistPairs.size} Watchlist · v${agu.analys.BuildConfig.VERSION_NAME}",
+                                    style = MonoNumberStyle.copy(
+                                        color = TvTextSecondary,
+                                        fontSize = 10.5.sp
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(18.dp))
 
                     // GROUP 1: STRATEGI & TRADING
                     AndroidSettingsGroup(title = "TRADING & PASAR") {
                         AndroidPreferenceItem(
                             icon = Icons.Default.TrendingUp,
                             iconTint = TvBlue,
-                            iconBackground = TvBlue.copy(alpha = 0.15f),
+                            iconBackground = TvBlue.copy(alpha = 0.14f),
                             title = "Strategi & Sumber Pasar",
-                            subtitle = "Sumber: ${selectedSource.label} · Mode ${strategyMode.name}",
+                            subtitle = "${selectedSource.label} · Mode ${strategyMode.name}",
                             onClick = { activeCategory = SettingsCategory.TRADING }
                         )
                         HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
                         AndroidPreferenceItem(
                             icon = Icons.Default.FormatListBulleted,
-                            iconTint = Color(0xFF00BCD4),
-                            iconBackground = Color(0xFF00BCD4).copy(alpha = 0.15f),
-                            title = "Pair Watchlist (Daftar Pantau)",
+                            iconTint = TvCyan,
+                            iconBackground = TvCyan.copy(alpha = 0.14f),
+                            title = "Pair Watchlist",
                             subtitle = "${watchlistPairs.size} Pair dipantau · Cari koin & preset cepat",
                             onClick = { activeCategory = SettingsCategory.WATCHLIST }
                         )
                         HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
                         AndroidPreferenceItem(
                             icon = Icons.Default.ReceiptLong,
-                            iconTint = Color(0xFFFFB300),
-                            iconBackground = Color(0xFFFFB300).copy(alpha = 0.15f),
+                            iconTint = TvAmber,
+                            iconBackground = TvAmber.copy(alpha = 0.14f),
                             title = "Biaya Transaksi (Fee)",
                             subtitle = "Maker ${buyMakerFee}% · Taker ${buyTakerFee}%",
                             onClick = { activeCategory = SettingsCategory.TRADING }
@@ -382,105 +432,104 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                         AndroidPreferenceItem(
                             icon = Icons.Default.Assessment,
                             iconTint = TvGreen,
-                            iconBackground = TvGreen.copy(alpha = 0.15f),
-                            title = "Log Sinyal & Evaluasi Reliabilitas (Room DB)",
-                            subtitle = "Rekaman sinyal, skor keyakinan & akurasi performa nyata",
+                            iconBackground = TvGreen.copy(alpha = 0.14f),
+                            title = "Log Sinyal & Reliabilitas",
+                            subtitle = "Rekaman sinyal, skor keyakinan & performa nyata",
                             onClick = { viewModel.openSignalLogs() }
                         )
                         HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
                         AndroidPreferenceItem(
                             icon = Icons.Default.MenuBook,
-                            iconTint = Color(0xFF00BCD4),
-                            iconBackground = Color(0xFF00BCD4).copy(alpha = 0.15f),
-                            title = "Modul Belajar Analisis Pasar",
+                            iconTint = TvCyan,
+                            iconBackground = TvCyan.copy(alpha = 0.14f),
+                            title = "Modul Belajar Analisis",
                             subtitle = "${completedLessons.size}/11 Materi selesai dipelajari",
                             onClick = { viewModel.openLearning() }
                         )
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(18.dp))
 
-                    // GROUP 2: TAMPILAN, TEMA & ANIMASI
-                    AndroidSettingsGroup(title = "TAMPILAN, TEMA & ANIMASI") {
+                    // GROUP 2: TAMPILAN & PREFERENSI
+                    AndroidSettingsGroup(title = "TAMPILAN & NOTIFIKASI") {
                         AndroidPreferenceItem(
                             icon = Icons.Default.Palette,
-                            iconTint = Color(0xFFFF9800),
-                            iconBackground = Color(0xFFFF9800).copy(alpha = 0.15f),
-                            title = "Pilihan Warna & Tema (Theming)",
-                            subtitle = "Tema: ${currentThemeStyle.displayName} · Aksen: ${currentAccentPreset.displayName}",
+                            iconTint = TvAmber,
+                            iconBackground = TvAmber.copy(alpha = 0.14f),
+                            title = "Tema & Warna",
+                            subtitle = "${currentThemeStyle.displayName} · Aksen ${currentAccentPreset.displayName}",
                             onClick = { activeCategory = SettingsCategory.APPEARANCE }
                         )
                         HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
                         AndroidPreferenceItem(
                             icon = Icons.Default.MotionPhotosAuto,
                             iconTint = TvBlue,
-                            iconBackground = TvBlue.copy(alpha = 0.15f),
-                            title = "Pilihan Animasi & Motion",
-                            subtitle = "Kecepatan: ${currentAnimationSpeed.displayName.substringBefore(" ")} · Efek Pulse & Chart",
+                            iconBackground = TvBlue.copy(alpha = 0.14f),
+                            title = "Animasi & Motion",
+                            subtitle = "Kecepatan ${currentAnimationSpeed.displayName.substringBefore(" ")} · Pulse & Chart",
                             onClick = { activeCategory = SettingsCategory.APPEARANCE }
                         )
                         HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
-                        AndroidPreferenceSwitchItem(
+                        AndroidPreferenceItem(
                             icon = if (isNotificationsEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
                             iconTint = Color(0xFFFF7043),
-                            iconBackground = Color(0xFFFF7043).copy(alpha = 0.15f),
-                            title = "Notifikasi Trading & Sinyal",
-                            subtitle = if (isNotificationsEnabled) "Push notifikasi aktif" else "Hemat daya & tanpa push notifikasi",
-                            checked = isNotificationsEnabled,
-                            onCheckedChange = { viewModel.setNotificationsEnabled(it) }
+                            iconBackground = Color(0xFFFF7043).copy(alpha = 0.14f),
+                            title = "Notifikasi",
+                            subtitle = if (isNotificationsEnabled) {
+                                "$activeNotificationChannels/4 saluran peringatan aktif"
+                            } else {
+                                "Nonaktif · Semua push peringatan dijeda"
+                            },
+                            badge = if (isNotificationsEnabled) "AKTIF" else "MATI",
+                            badgeColor = if (isNotificationsEnabled) TvGreen else TvTextSecondary,
+                            onClick = { activeCategory = SettingsCategory.NOTIFICATIONS },
+                            modifier = Modifier.testTag("settings_row_notifications")
                         )
-                        if (isNotificationsEnabled) {
-                            HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
-                            AndroidPreferenceItem(
-                                icon = Icons.Default.Notifications,
-                                iconTint = Color(0xFFFF7043),
-                                iconBackground = Color(0xFFFF7043).copy(alpha = 0.15f),
-                                title = "Kustomisasi Kategori Notifikasi",
-                                subtitle = "Kelola suara, getaran, lencana, & prioritas saluran sistem",
-                                onClick = { activeCategory = SettingsCategory.NOTIFICATIONS }
-                            )
-                        }
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(18.dp))
 
                     // GROUP 3: KEAMANAN & AKUN
                     AndroidSettingsGroup(title = "KEAMANAN & API ${selectedSource.label.uppercase()}") {
                         AndroidPreferenceItem(
                             icon = Icons.Default.Shield,
                             iconTint = if (isRealBuyMode) TvRed else TvGreen,
-                            iconBackground = (if (isRealBuyMode) TvRed else TvGreen).copy(alpha = 0.15f),
+                            iconBackground = (if (isRealBuyMode) TvRed else TvGreen).copy(alpha = 0.14f),
                             title = "Mode Beli Real & PIN Keamanan",
                             subtitle = if (isRealBuyMode)
                                 "Mode Real ${selectedSource.label} Aktif · PIN Terpasang"
                             else
                                 "Mode Simulasi Aktif · ${if (hasPin) "PIN Terproteksi" else "PIN Belum Dibuat"}",
+                            badge = if (isRealBuyMode) "REAL" else "AMAN",
+                            badgeColor = if (isRealBuyMode) TvRed else TvGreen,
                             onClick = { activeCategory = SettingsCategory.SECURITY }
                         )
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(18.dp))
 
                     // GROUP 4: AI ASSISTANT
                     AndroidSettingsGroup(title = "KECERDASAN BUATAN (AI)") {
                         AndroidPreferenceItem(
                             icon = Icons.Default.SmartToy,
-                            iconTint = Color(0xFFAB47BC),
-                            iconBackground = Color(0xFFAB47BC).copy(alpha = 0.15f),
+                            iconTint = Color(0xFFA855F7),
+                            iconBackground = Color(0xFFA855F7).copy(alpha = 0.14f),
                             title = "Firebase AI Logic & Auto-Trade",
                             subtitle = "Gemini (${geminiAutoState.activeModeLabel}) · Auto-Trade ${if (geminiAutoState.config.enabled) "AKTIF" else "Nonaktif"}",
+                            badge = if (geminiAutoState.config.enabled) "AKTIF" else null,
+                            badgeColor = TvGreen,
                             onClick = { activeCategory = SettingsCategory.AI_ASSISTANT }
                         )
                     }
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(18.dp))
 
                     // GROUP 5: SISTEM & DIAGNOSTIK
                     AndroidSettingsGroup(title = "SISTEM & PEMELIHARAAN") {
                         AndroidPreferenceItem(
                             icon = Icons.Default.Terminal,
                             iconTint = TvGreen,
-                            iconBackground = TvGreen.copy(alpha = 0.15f),
+                            iconBackground = TvGreen.copy(alpha = 0.14f),
                             title = "Logcat & Diagnostik Sistem",
                             subtitle = "Periksa log trailing, koin, error, filter & ekspor log",
                             onClick = { activeCategory = SettingsCategory.SYSTEM }
@@ -489,86 +538,10 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                         AndroidPreferenceItem(
                             icon = Icons.Default.SystemUpdate,
                             iconTint = TvBlue,
-                            iconBackground = TvBlue.copy(alpha = 0.15f),
+                            iconBackground = TvBlue.copy(alpha = 0.14f),
                             title = "Pembaruan & Versi Aplikasi",
-                            subtitle = "Versi ${agu.analys.BuildConfig.VERSION_NAME} (Build ${agu.analys.BuildConfig.VERSION_CODE}) · Periksa rilis GitHub & cache",
+                            subtitle = "Versi ${agu.analys.BuildConfig.VERSION_NAME} (Build ${agu.analys.BuildConfig.VERSION_CODE}) · Rilis GitHub & cache",
                             onClick = { activeCategory = SettingsCategory.SYSTEM }
-                        )
-                        HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
-                        // Sakelar mengikuti keadaan server yang sebenarnya, bukan nilai preferensi:
-                        // preferensi bisa "aktif" sementara server gagal menyala (port dipakai).
-                        val agentServer = remember { agu.analys.bridge.AgentHttpServer.getInstance(context) }
-                        val agentState by agentServer.state.collectAsStateWithLifecycle()
-                        var isAgentEnabled by remember { mutableStateOf(prefs.isAgentOutputEnabled) }
-                        LaunchedEffect(agentState) {
-                            when (val s = agentState) {
-                                is agu.analys.bridge.AgentBridgeServerState.Running -> isAgentEnabled = true
-                                is agu.analys.bridge.AgentBridgeServerState.Stopped -> {
-                                    if (!prefs.isAgentOutputEnabled) isAgentEnabled = false
-                                }
-                                is agu.analys.bridge.AgentBridgeServerState.Failed -> {
-                                    // Kembalikan sakelar ke mati; jangan biarkan UI mengklaim aktif.
-                                    prefs.isAgentOutputEnabled = false
-                                    isAgentEnabled = false
-                                    Toast.makeText(
-                                        context,
-                                        "Agent Bridge gagal menyala: ${s.reason}",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                                is agu.analys.bridge.AgentBridgeServerState.Starting,
-                                is agu.analys.bridge.AgentBridgeServerState.Stopping -> Unit
-                            }
-                        }
-                        AndroidPreferenceSwitchItem(
-                            icon = Icons.Default.Sensors,
-                            iconTint = Color(0xFFFFB300),
-                            iconBackground = Color(0xFFFFB300).copy(alpha = 0.15f),
-                            title = "Agent Bridge V2 (Termux / OMP)",
-                            subtitle = when (val s = agentState) {
-                                is agu.analys.bridge.AgentBridgeServerState.Running ->
-                                    "Aktif: ws://127.0.0.1:8765/ws/signals + Documents/analisa-pasar"
-                                is agu.analys.bridge.AgentBridgeServerState.Starting ->
-                                    "Menyalakan server port 8765…"
-                                is agu.analys.bridge.AgentBridgeServerState.Stopping ->
-                                    "Menghentikan server port 8765…"
-                                is agu.analys.bridge.AgentBridgeServerState.Failed ->
-                                    "Gagal menyala: ${s.reason}"
-                                is agu.analys.bridge.AgentBridgeServerState.Stopped ->
-                                    if (isAgentEnabled) "Menunggu server port 8765…"
-                                    else "Output sinyal & WebSocket port 8765 nonaktif"
-                            },
-                            checked = isAgentEnabled,
-                            onCheckedChange = { checked ->
-                                prefs.isAgentOutputEnabled = checked
-                                isAgentEnabled = checked
-                                if (checked) {
-                                    agentServer.start()
-                                    Toast.makeText(context, "Menyalakan Agent Bridge V2 port 8765…", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    agentServer.stop()
-                                    Toast.makeText(context, "Agent Bridge V2 dihentikan", Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        )
-                        HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
-                        AndroidPreferenceItem(
-                            icon = Icons.Default.Terminal,
-                            iconTint = Color(0xFFFFB300),
-                            iconBackground = Color(0xFFFFB300).copy(alpha = 0.15f),
-                            title = "Pasang ekstensi OMP ke Termux",
-                            subtitle = "Satu klik: menulis index.ts ke ~/.config/oh-my-pi/extensions/analisa-pasar",
-                            onClick = {
-                                ompPrepared = runCatching { OmpBridgeInstaller.prepare(context) }
-                                    .getOrElse { t ->
-                                        Toast.makeText(
-                                            context,
-                                            "Gagal membaca ekstensi dari APK: ${t.message}",
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                        null
-                                    }
-                            }
                         )
                     }
 
@@ -778,6 +751,8 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                             hasPin = false
                             Toast.makeText(context, "Seluruh Kredensial API & PIN berhasil dihapus.", Toast.LENGTH_SHORT).show()
                         },
+                        isNotificationsEnabled = isNotificationsEnabled,
+                        onNotificationsEnabledChange = { viewModel.setNotificationsEnabled(it) },
                         isNotifyPriceAlertsEnabled = isNotifyPriceAlertsEnabled,
                         isNotifyCandidateBuyEnabled = isNotifyCandidateBuyEnabled,
                         isNotifyTrailingStopEnabled = isNotifyTrailingStopEnabled,
@@ -845,76 +820,6 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                 }
             }
         }
-    }
-
-    if (ompPrepared != null) {
-        val prepared = ompPrepared!!
-        AlertDialog(
-            onDismissRequest = { ompPrepared = null },
-            title = { Text("Pasang ekstensi OMP ke Termux") },
-            text = {
-                Column {
-                    Text(
-                        "Memasang index.ts bridge ke folder konfigurasi oh-my-pi di Termux, lalu agen bisa connect ke server aplikasi.",
-                        fontSize = 11.sp,
-                        color = TvTextSecondary
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text("CARA 1 — otomatis (satu klik)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TvGreen)
-                    Text(
-                        "Butuh allow-external-apps=true di ~/.termux/termux.properties (sekali saja). Bila belum diset, Termux tidak mengeksekusi apa pun — pakai Cara 2.",
-                        fontSize = 10.sp,
-                        color = TvTextSecondary
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text("CARA 2 — tempel perintah di Termux (tanpa setelan tambahan)", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = TvGreen)
-                    Spacer(Modifier.height(4.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(TvSurfaceVariant, RoundedCornerShape(8.dp))
-                            .padding(8.dp)
-                    ) {
-                        SelectionContainer {
-                            Text(
-                                prepared.command,
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 8.sp,
-                                color = TvTextPrimary
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        "Lalu jalankan: omp — agen akan tersambung ke ws://127.0.0.1:8765/ws/signals selama sakelar Agent Bridge V2 aktif.",
-                        fontSize = 10.sp,
-                        color = TvTextSecondary
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("omp-install", prepared.command))
-                    val ok = OmpBridgeInstaller.runInTermux(context, prepared.command)
-                    Toast.makeText(
-                        context,
-                        if (ok) "Perintah dikirim ke Termux & disalin ke clipboard" else "Termux tidak terpasang (perintah disalin ke clipboard)",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }) { Text("Jalankan di Termux", color = TvGreen) }
-            },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("omp-install", prepared.command))
-                        Toast.makeText(context, "Perintah pemasangan tersalin", Toast.LENGTH_SHORT).show()
-                    }) { Text("Salin perintah", color = TvBlue) }
-                    TextButton(onClick = { ompPrepared = null }) { Text("Tutup", color = TvTextSecondary) }
-                }
-            }
-        )
     }
 
     // DIALOGS

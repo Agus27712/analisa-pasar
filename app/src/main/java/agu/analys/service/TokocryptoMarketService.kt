@@ -49,7 +49,7 @@ object TokocryptoMarketService {
      * Endpoint `/ticker/24hr` tanpa `symbol` mengembalikan **seluruh** pasar sekaligus, dan
      * sebelum ini setiap pemanggil menariknya sendiri-sendiri: `MarketViewModel` tiap 30 s,
      * `TradingForegroundService` tiap 4 s, `TradingViewModelSync` tiap 10 s, dan
-     * `AgentMarketScanProvider` tiap ≤45 s — masing-masing **dua kali** (Type 1 + Type 3).
+     * `MarketScanProvider` tiap ≤45 s — masing-masing **dua kali** (Type 1 + Type 3).
      * Itu beban tetap belasan unduhan pasar penuh per menit ke satu host gateway, dan
      * itulah yang menghabiskan kuota sampai 429. Cache ini membuat semua pemanggil berbagi
      * satu hasil.

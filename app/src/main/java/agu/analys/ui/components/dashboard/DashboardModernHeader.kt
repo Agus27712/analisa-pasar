@@ -8,12 +8,10 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.ElectricBolt
 import androidx.compose.material.icons.filled.Refresh
@@ -24,7 +22,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -34,9 +31,9 @@ import agu.analys.config.MarketDataSource
 import agu.analys.ui.theme.*
 
 /**
- * Modern Header Dashboard:
- * - Kiri: Exchange Selector (Tokocrypto SSOT / Indodax) dengan dropdown switcher
- * - Kanan: Indikator status Live/Offline + Tombol Refresh + Tombol Diagnostik Log (Terminal)
+ * Header Dashboard Dark Minimalis:
+ * - Kiri: Ikon squircle + Identitas Bursa aktif (Tokocrypto SSOT / Indodax)
+ * - Kanan: Pil status Live/Offline + tombol Refresh, Log Sinyal, dan Diagnostik Log
  */
 @Composable
 fun DashboardModernHeader(
@@ -50,6 +47,7 @@ fun DashboardModernHeader(
 ) {
     val statusColor = if (isConnected) TvGreen else TvRed
     val statusText = if (isConnected) "Live" else "Offline"
+    val exchangeAccent = if (marketDataSource == MarketDataSource.TOKOCRYPTO) TvCyan else TvBlue
 
     val infiniteTransition = rememberInfiniteTransition(label = "header_refresh_spin")
     val spinningRotation by infiniteTransition.animateFloat(
@@ -66,58 +64,57 @@ fun DashboardModernHeader(
         modifier = modifier
             .fillMaxWidth()
             .background(TvBackground)
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Sisi Kiri: Indikator Exchange Aktif (Pengaturan exchange dipusatkan di Settings)
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(vertical = 2.dp)
+            modifier = Modifier.weight(1f)
         ) {
             Box(
                 modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background((if (marketDataSource == MarketDataSource.TOKOCRYPTO) TvCyan else TvBlue).copy(alpha = 0.15f))
-                    .border(1.dp, (if (marketDataSource == MarketDataSource.TOKOCRYPTO) TvCyan else TvBlue).copy(alpha = 0.4f), RoundedCornerShape(8.dp)),
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(exchangeAccent.copy(alpha = 0.12f))
+                    .border(1.dp, exchangeAccent.copy(alpha = 0.30f), RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.ElectricBolt,
                     contentDescription = null,
-                    tint = if (marketDataSource == MarketDataSource.TOKOCRYPTO) TvCyan else TvBlue,
-                    modifier = Modifier.size(16.dp)
+                    tint = exchangeAccent,
+                    modifier = Modifier.size(18.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(
                     text = marketDataSource.label,
                     color = TvTextPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Black
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = (-0.2).sp
                 )
+                Spacer(modifier = Modifier.height(1.dp))
                 Text(
-                    text = if (marketDataSource == MarketDataSource.TOKOCRYPTO) "SSOT · Pair IDR/USDT" else "Pasar IDR Spot",
+                    text = if (marketDataSource == MarketDataSource.TOKOCRYPTO) "Pasar Spot · IDR / USDT" else "Pasar Spot · IDR",
                     color = TvTextSecondary,
-                    fontSize = 9.5.sp
+                    fontSize = 11.sp
                 )
             }
         }
 
-        // Sisi Kanan: Status Live + Tombol Refresh + Tombol Logcat Diagnostik
         Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Status Indicator (Live / Offline)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(statusColor.copy(alpha = 0.12f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(statusColor.copy(alpha = 0.10f))
+                    .border(1.dp, statusColor.copy(alpha = 0.28f), RoundedCornerShape(20.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -125,22 +122,19 @@ fun DashboardModernHeader(
                         .clip(CircleShape)
                         .background(statusColor)
                 )
-                Spacer(modifier = Modifier.width(5.dp))
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = statusText,
                     color = statusColor,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
-            // Tombol Refresh di sebelah tombol live
             IconButton(
                 onClick = onRefresh,
                 enabled = !isRefreshing,
-                modifier = Modifier
-                    .size(36.dp)
-                    .testTag("btn_header_refresh")
+                modifier = Modifier.testTag("btn_header_refresh")
             ) {
                 Icon(
                     imageVector = Icons.Default.Refresh,
@@ -152,35 +146,30 @@ fun DashboardModernHeader(
                 )
             }
 
-            // Tombol Signal Log & Evaluasi Reliabilitas (Room DB)
             IconButton(
                 onClick = onOpenSignalLogs,
-                modifier = Modifier
-                    .size(36.dp)
-                    .testTag("btn_header_signal_logs")
+                modifier = Modifier.testTag("btn_header_signal_logs")
             ) {
                 Icon(
                     imageVector = Icons.Default.Assessment,
                     contentDescription = "Buka Log & Evaluasi Sinyal Room DB",
                     tint = TvCyan,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
 
-            // Tombol Logcat / Diagnostik (Accessible touch target 40dp+)
             IconButton(
                 onClick = onOpenLogcat,
-                modifier = Modifier
-                    .size(36.dp)
-                    .testTag("btn_header_logcat")
+                modifier = Modifier.testTag("btn_header_logcat")
             ) {
                 Icon(
                     imageVector = Icons.Default.Terminal,
                     contentDescription = "Buka Diagnostik Log",
                     tint = TvTextSecondary,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }
     }
 }
+

@@ -5,7 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 enum class ThemeStyle(val displayName: String, val description: String) {
-    DARK_NAVY("Dark Navy (Default)", "TradingView Navy Slate"),
+    DARK_NAVY("Dark Minimalis (Default)", "Obsidian gelap lega & kontras bersih"),
     OLED_BLACK("AMOLED Pitch Black", "Hitam pekat OLED hemat baterai"),
     LIGHT_CLEAN("Light Clean", "Tampilan terang Slate-50 minimalis"),
     CYBERPUNK("Cyberpunk Matrix", "Nuansa gelap hijau neon berenergi"),
@@ -91,14 +91,14 @@ fun createCustomAppColors(
 
     return when (themeStyle) {
         ThemeStyle.DARK_NAVY -> AppColors(
-            background = Color(0xFF0B1220),
-            surface = Color(0xFF111A2E),
-            surfaceVariant = Color(0xFF172239),
-            cardBackground = Color(0xFF111A2E),
-            textPrimary = Color(0xFFF1F5F9),
+            background = Color(0xFF090D14),
+            surface = Color(0xFF0F151F),
+            surfaceVariant = Color(0xFF17202E),
+            cardBackground = Color(0xFF121822),
+            textPrimary = Color(0xFFF8FAFC),
             textSecondary = Color(0xFF94A3B8),
             textMuted = Color(0xFF64748B),
-            border = Color(0xFF1E2D4A),
+            border = Color(0xFF1F2937),
             green = green,
             greenLight = greenLight,
             red = red,
@@ -246,5 +246,5 @@ val TvCyan: Color
     @Composable get() = if (LocalAppColors.current.textPrimary == Color(0xFF0F172A) || LocalAppColors.current.background == Color(0xFFF8FAFC)) {
         Color(0xFF0369A1) // Sky 700 (Deep Cyan / Oceanic Blue) - gelap & terbaca jelas di Light Mode
     } else {
-        Color(0xFF00E5FF) // Electric Cyan di Dark Mode
+        Color(0xFF22D3EE) // Clean Minimalist Cyan di Dark Mode
     }

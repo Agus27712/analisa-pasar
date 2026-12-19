@@ -38,129 +38,18 @@ Yang **tidak boleh** dilakukan lagi tanpa instruksi eksplisit owner:
 | Exit paper (beli → tahan → keluar) | `engine/scalping/PaperExitResolver.kt`, `SCALP_EXIT.md` |
 | Wiring state ke UI | `viewmodel/TradingViewModel*.kt` (banyak berkas, per fitur) |
 | Tambah layar | `model/TradingViewModels.kt` (`AppScreen`) → `MainActivity.kt` → `viewmodel/TradingViewModelNavigation.kt` |
-| Agent Bridge V2 (Termux/OMP) | `bridge/AgentOutputBridge.kt`, `AgentHttpServer.kt`, `tools/oh-my-pi-extension/` |
+| Pemindai pasar internal (Dashboard & Gemini) | `engine/scan/MarketPairScanner.kt`, `MarketScanProvider.kt` |
+| WebView chart JS bridge (dipertahankan) | `bridge/TradingViewBridge.kt` |
 
-- **Mesin server bridge = Ktor CIO** (`ktor-server-cio`), bukan Netty. Build rilis
-  `41721008218` gagal di R8 karena kelas `io.netty.internal.tcnative.*`; penggantian mesin dan
-  penghapusan pengecualian resource `META-INF/io.netty.versions.properties` ada di `workplan2.md`
-  §91.4. Jangan menambah `-dontwarn` untuk kelas Netty — Netty memang bukan dependensi lagi.
-- **Versi Ktor wajib sejalan dengan kotlinx-coroutines aplikasi (Ktor 3.3.3, coroutines 1.10.2).**
-  Ktor 2.3.9 + coroutines 1.10.2 menghasilkan `NoSuchMethodError:
-  kotlinx.coroutines.internal.LockFreeLinkedListHead.addLast` saat `embeddedServer(...)` dibuat.
-  Itu turunan `Error`, **tidak** tertangkap `catch (Exception)`, dan aplikasi force close begitu
-  sakelar *Agent Bridge V2* dinyalakan (2026-11-04). Jangan menurunkan Ktor ke 2.x selama
-  coroutines tetap 1.10.x, dan jangan menaikkan coroutines tanpa menguji sakelar itu.
-- **Sakelar bridge wajib mengikuti `AgentHttpServer.state`, bukan preferensi.** `Running` hanya
-  ditulis setelah port benar-benar menerima koneksi **TCP** (probe `GET /health` via HTTP cleartext
-  **tidak** dipakai — aplikasi ini tidak menyetel `usesCleartextTraffic`, probe seperti itu selalu
-  diblokir kebijakan keamanan jaringan); kegagalan jadi `Failed(reason)` dan sakelar dikembalikan
-  ke mati. `start()`/`stop()` **tidak boleh** mengerjakan apa pun di main thread (buka/tutup socket)
-  dan wajib menangkap `Throwable`. Subjudul sakelar memakai `ws://127.0.0.1:8765/…`, bukan `0.0.0.0`.
-  Penjaga:
-  `AgentBridgeServerTest` (3 uji: port terbuka + `/health`, `start()` tidak memblokir,
-  port terpakai → `Failed` lalu bisa dicoba ulang), `AgentBridgeTest` (serialisasi + EventBus).
-  `start()` **tidak boleh** dibuang saat state `Stopping` — permintaannya wajib dijadwalkan
-  setelah berhenti tuntas, dan `stop()` saat `Stopping` no-op (run `41794360203` gagal di sini).
-- **Alat OMP dipasang dari Pengaturan, bukan disalin manual (2026-11-04).** Tombol "Pasang
-  ekstensi OMP ke Termux" membundel `tools/oh-my-pi-extension/index.ts` ke APK (task
-  `syncOmpExtensionAssets`) lalu menulisnya ke `~/.omp/agent/extension/analisa-pasar/`
-  lewat intent `com.termux.RUN_COMMAND` (butuh `allow-external-apps=true`) atau perintah
-  base64 di clipboard. **Jangan** menawarkan "salin ke Documents" sebagai jalur utama —
-  pada `targetSdk 35` itu diblokir scoped storage.
-  Verifikasi nyata lintas proses: `.github/workflows/bridge-smoke.yml` menjalankan
-  `tools/bridge-smoke` (memakai `AgentHttpServer.kt` asli) untuk HTTP/WebSocket/SSE/restart.
-
-- **Endpoint tulis bridge menuntut token; server loopback (2026-11-06).** Rute `api/v1/trading`
-  (`/status`, `/buy`, `/sell`, `/cancel`, `/orders/{id}`) wajib memeriksa header `X-Agent-Token`
-  lewat `ApplicationCall.requireAgentToken(...)` sebelum mencatat respons di
-  `AgentHttpServer.kt` — token di `AppPreferences.agentBridgeToken` (key
-  `agent_bridge_token_v1`, SecureRandom 32-hex, dibaca server sekali saat rute dipasang),
-  fail-closed bila kosong. `AgentHttpServer.HOST` = `127.0.0.1` (dulu `"0.0.0.0"` padahal
-  §91.8 mengklaim loopback). Rute baca publik (`/health`, `/`, `/signals/*`, `/portfolio`,
-  `/ws/signals`, `/events`) tetap tanpa token supaya smoke test CI tidak berubah. Ekstensi
-  menerima token lewat `agent-bridge-token.txt` yang ditulis `OmpBridgeInstaller` ke **kedua**
-  direktori (`extensions/` dan `extension/`), plus fallback env `ANALISA_PASAR_TOKEN`.
-  Penjaga: `AgentBridgeServerTest.endpoint tulis ...` (401/401/non-401/health terbuka).
-- **Respons order riil bridge memuat data order nyata dari `RealFillRecord`, bukan hasil
-  pembagian nominal (2026-11-06).** `RealTradeExecutor` menulis `lastFill` di setiap cabang
-  akhir `executeTrade` (FILLED/PARTIALLY_FILLED/NEW/REJECTED, `executedQty` nyata, harga
-  acuan) **sebelum** callback `onResult`; `handleBuy`/`handleSell` membacanya via
-  `RealTradeCoordinator.lastRealFillFor(pair, side)` (umur ≤ 120 detik) untuk mengisi
-  `orderId`/`clientOrderId`/`price`/`status`/`executedQty`/`requestedPrice` di
-  `AgentTradeResponse`. Dilarang mengklaim `FILLED` hanya karena callback sukses — status
-  dipilih `realFillStatus(...)`. Record ini **pelaporan saja**: dilarang mengubah
-  `finalExecutedQty`, update saldo, atau jurnal dari situ (kasus SOXSB 2026-11-05:
-  `price` yang dilaporkan bridge = harga acuan model, bukan fill 82,67 — laporan
-  `docs/laporan_temuan_bugs_agent_bridge_keamanan_data.md`). Path simulasi memakai
-  `order.filledAvgPrice`/`filledQuantity` mesin simulasi. Penjaga: source-scan
-  `AgentTradingTest` (≥5 `recordFill`, `lastRealFillFor` di kedua handler).
-- **`TechnicalBreakdown` diisi dari snapshot engine, dan `rsi`/`macd` tetap null dengan
-  sengaja (2026-11-06).** Emit sinyal mem-pass `signal.mtf` ke
-  `emitAgentSignalIfEnabled` (kedua titik di `TradingViewModelSync.kt`); builder murninya
-  `AgentSignalBreakdown.build(...)` mengisi `emaTrend`/`mtfDirection` (arah bias MTF),
-  `mtfStatusTitle`, `mtfCheckpointsOk`, `volumeSpike` (checkpoint Volume), plus
-  `scalpingSetup`/`scalpingRegime`. Snapshot sinyal **tidak membawa** angka RSI/MACD
-  mentah, jadi field itu wajib tetap null — mengisinya dengan angka karangan adalah bug,
-  bukan perbaikan. Penjaga: `AgentSignalBreakdownTest` + source-scan dua titik emit.
-- **Rute baca analisis engine ditambahkan (2026-11-12).** `GET /api/v1/engine/analysis?symbol=&exchange=`
-  (alias `/api/v1/market/analysis`) mengembalikan analisis **tiga mode** (scalping/intraday/swing)
-  + indikator teknikal, dihitung `AgentEngineAnalysisProvider` lewat `ModeSignalEvaluator`
-  (satu-satunya pemetaan `StrategyMode → evaluator` — jangan dirakit ulang di bridge).
-  Aturan yang mengikat:
-  - rute **publik tanpa token** (hanya data pasar + hasil mesin; tidak menyentuh state order);
-  - angka keluar **apa adanya** dari mesin — bridge tidak menghitung ulang skor/R:R/indikator;
-  - `available=false` + `error` = analisis **tidak bisa dihitung** (simbol tak dikenal, ticker
-    mati, bursa tidak melayani pair itu). Mode `null` = data candle **kurang** untuk mode itu.
-    Dua keadaan berbeda dan tidak boleh dicampur;
-  - `Indodax` hanya menerima pair IDR (aturan "Batasan pasar"); pair lain **ditolak**, bukan
-    diganti ke pair lain;
-  - tarif diambil dari `AppPreferences.feeConfigFor(symbol, exchange)` (tarif kustom user ikut),
-    bukan `FeeSchedule.configFor` langsung.
-  Penjaga: `AgentEngineAnalysisTest` (10 uji) + smoke `tools/bridge-smoke` (rute diuji dengan
-  fixture, bentuk JSON sama dengan produksi karena DTO-nya di-copy apa adanya).
-- **Smoke bridge wajib ikut jalan tiap kali bridge berubah (2026-11-12).** `tools/bridge-smoke`
-  menyalin **sebagian** berkas produksi, jadi perubahan bridge bisa membuatnya **merah tanpa
-  disadari**. Stub yang wajib diselaraskan: `AppPreferences` (token), `ScalpingMtfSnapshot`
-  (dipakai `AgentOutputModels`), `AgentTradingCommandHandler` + `AgentTradingModels.kt` (rute
-  tulis `/api/v1/trading/*`), dan assertion nama service di `smoke/Main.kt`
-  (`agent-bridge-v2` → `analisa-pasar-agent-bridge-v3`). Rute/field baru di
-  `AgentHttpServer.kt` **wajib** punya assertion smoke atau di-stub dengan jelas.
-- **Pemindaian seluruh pair bursa aktif + penandaan 1 pair agen di Dashboard (2026-11-14).**
-  `GET /api/v1/market/scan` (`/api/v1/market/pairs`), `ws://127.0.0.1:8765/ws/market-scan`, dan
-  SSE `event: market_scan` + `event: agent_selection` memindai seluruh pair **hanya pada bursa
-  yang sedang aktif** (`TOKOCRYPTO` atau `INDODAX`, tidak pernah mencampur dua bursa) lewat
-  `AgentMarketScanner` (skor momentum, posisi rentang 24j, likuiditas IDR, penalti overextension
-  >15%) lalu evaluasi `ModeSignalEvaluator` pada 6 kandidat teratas. Penjaga wajib:
-  - pergantian bursa aktif di `TradingViewModel.setMarketDataSource` memanggil
-    `AgentOutputBridge.onActiveExchangeChanged` (menghapus cache/pilihan lama dan memicu scan
-    ulang bursa baru);
-  - `POST /api/v1/agent/select-pair` (bertoken `X-Agent-Token`) dan `DELETE /api/v1/agent/select-pair`
-    mengelola **maksimal 1 pair** di bursa aktif (`AgentMarketScanner.parseSingleSymbolInput`
-    menolak kosong/multi-pair);
-  - pilihan agen **hanya menandai kartu koin di Dashboard** (`PILIHAN AGEN` / bingkai `TvAmber`),
-    **tidak** mengubah `selectedPair` maupun memindah layar ke `DetailCoinScreen`.
-  Penjaga: `AgentMarketScannerTest` (4 uji), `AgentBridgeTest` (4 uji), `AgentBridgeServerTest`
-  (13 uji), dan `tools/bridge-smoke` (`SmokeMarketScanProvider`).
-- **Push WebSocket live berbasis perubahan data & debounce 1,5 detik (2026-11-18).** Baik
-  `/ws/signals` maupun `/ws/market-scan` memancarkan pembaruan secara *event-driven* tanpa menunggu
-  siklus 60 detik:
-  - `/ws/signals` + `latest.json` menerima **semua** pembaruan live (termasuk `HOLD`, transisi
-    `scalpingStage`/`lifecycleState`, serta skor `scalpingScore`/`confidence`) lewat
-    `AgentOutputBridge.emitLiveSignal` & `AgentLiveSignalPusher`: transisi kritis (`action`,
-    `scalpingStage`, `lifecycleState`, `setup`, `regime`, MTF, atau lompatan skor >= 2 poin)
-    dipancarkan **seketika**, sedangkan pergeseran halus (harga >= 0,05%, skor ±1, alasan)
-    di-debounce `1.500 ms` dengan *trailing flush* dan heartbeat maksimum `60.000 ms`.
-  - `signals.jsonl` dan Room `SignalLogRepository` tetap **hanya mencatat sinyal aksi
-    (`action != HOLD`)** supaya histori jurnal tidak penuh baris `HOLD`.
-  - `/ws/market-scan` langsung menghitung ulang Tahap 1 di memori dari `dashboardTicks` bursa
-    aktif lewat `AgentOutputBridge.onLiveDashboardTicks` + `AgentMarketScanProvider.scanFromLiveTicks`
-    (debounce `1.500 ms`), memakai cache deep-analysis Tahap 2 (`20.000 ms`), dan fallback refresh
-    penuh setiap `20.000 ms` (`REST_REFRESH_GUARD_MS = 45.000 ms`). Isolasi ketat bursa aktif
-    tetap wajib dijaga (`requestedExchange != activeExchange` diabaikan/ditolak).
-  - `AgentHttpServer` memeriksa `AgentEventBus.signals.replayCache` agar snapshot awal `/ws/signals`
-    tidak terkirim ganda saat sudah tersimpan di replay bus.
-  Penjaga: `AgentLiveSignalPusherTest` (4 uji), `AgentMarketScannerTest` (4 uji),
-  `AgentSignalBreakdownTest` (5 uji), dan `AgentBridgeServerTest` (13 uji).
+- **Agent Bridge V2 & OMP telah dihapus (2026-12-19, `workplan2.md` §103).** Seluruh berkas
+  server Ktor HTTP/WS/SSE (`AgentHttpServer`, `AgentOutputBridge`, `AgentEventBus`,
+  `OmpBridgeInstaller`, dll.), ekstensi Termux (`tools/oh-my-pi-extension/`, `tools/bridge-smoke/`,
+  `tools/omp-tv-adapter/`), serta dependensi Ktor server dihapus atas instruksi owner. Hanya
+  `bridge/TradingViewBridge.kt` (jembatan JS grafik TradingView WebView) yang dipertahankan.
+- **Pemindai pasar internal (`engine/scan/*`)** mewarisi isolasi ketat bursa aktif
+  (`TOKOCRYPTO` USDT/IDR tanpa BIDR, atau `INDODAX` IDR saja), gerbang jeda `429`
+  (`TokocryptoRateGate` / `IndodaxRateGate`), serta evaluasi `ModeSignalEvaluator` melalui
+  `EngineAnalysisMapper`. Penjaga: `MarketPairScannerTest` (5 uji).
 
 ## Aturan turunan dari audit notifikasi (batch 1 & 2, 2026-10-16)
 
@@ -1133,25 +1022,28 @@ wajib ada `config.<field>` di evaluator **dan** `config.copy(<field> = it` di UI
 
 ---
 
-## Gemini Auto-Trade, Firebase AI Logic, & Gerbang 429 Indodax (2026-12-09)
+## Gemini Auto-Trade, Gemini REST API Key, & Gerbang 429 Indodax (2026-12-10)
 
-1. **Hanya Firebase AI Logic + App Check — tanpa API key manual.** Semua panggilan Gemini di app
-   (`FirebaseGeminiClient`, `GeminiAiService`, `NewsAiScreenerService`) wajib melalui
-   `Firebase.ai(backend = GenerativeBackend.googleAI())` setelah `configureAppCheck(this, intent)` di
-   `MainActivity.onCreate`. Model utama `gemini-4-hydrogen` dan failover `gemini-3.5-flash-lite`
-   sama-sama wajib memakai `ThinkingLevel.MEDIUM` dan streaming `generateContentStream()`. Jangan
-   mengembalikan input manual `GEMINI_API_KEY` atau `signInAnonymously()`.
+1. **Gemini REST API langsung dengan API Key (tanpa Firebase App Check / google-services).**
+   Atas keputusan owner (2026-12-10), seluruh panggilan Gemini (`FirebaseGeminiClient`,
+   `GeminiAiService`, `NewsAiScreenerService`, `GeminiAutoTradeCoordinator`) memanggil endpoint
+   `generativelanguage.googleapis.com/v1beta/models` lewat OkHttp dengan `x-goog-api-key`
+   dari `AppPreferences.geminiApiKey` (atau `BuildConfig.GEMINI_API_KEY`). Plugin `google-services`,
+   dependensi `firebase-ai`/`firebase-appcheck-*`, `configureAppCheck`, dan langkah
+   `google-services.json` di workflow GitHub dinonaktifkan agar build rilis dan unit test di
+   GitHub Actions berjalan tanpa `google-services.json`. Rantai failover model:
+   `gemini-4-hydrogen` -> `gemini-3.8-flash` -> `gemini-3.6-flash` -> `gemini-3.5-flash-lite`.
 2. **Eksekusi penuh Taker `MARKET` & pembeda biaya kuotasi.** Auto-trade Gemini selalu mengeksekusi
    order `MARKET` (`useMaker = false`). Perhitungan net & prompt wajib menjaga fakta bursa: pada
    Tokocrypto `xxx/USDT` fee Maker == Taker (`0,4044%` per sisi), sedangkan Tokocrypto `xxx/IDR` dan
    Indodax `xxx/IDR` memiliki fee Taker != Maker. Penjaga: `FeeSweepAndTakerMathTest`.
-3. **Batas 1 pair & penandaan Dashboard saja.** `GeminiAutoTradeValidator` menolak multi-pair,
-   lintas bursa (`INDODAX` hanya IDR; `TOKOCRYPTO` USDT/IDR tanpa BIDR), R:R bersih Taker di bawah
-   ambang, dan spread berlebih. Pilihan pair menandai Dashboard lewat
-   `AgentMarketScanProvider.selectPair` tanpa memindah layar ke `DetailCoinScreen`. Penjaga:
-   `GeminiAutoTradeValidatorTest` (4 uji).
+3. **Batas 1 pair & pemindaian lewat `MarketScanProvider`.** `GeminiAutoTradeValidator` menolak
+   multi-pair, lintas bursa (`INDODAX` hanya IDR; `TOKOCRYPTO` USDT/IDR tanpa BIDR), R:R bersih
+   Taker di bawah ambang, dan spread berlebih. Pemindaian pair memakai `MarketScanProvider`
+   tanpa memindah layar ke `DetailCoinScreen`. Penjaga: `GeminiAutoTradeValidatorTest` (4 uji) &
+   `MarketPairScannerTest` (5 uji).
 4. **Gerbang 429 kedua bursa.** Selain `TokocryptoRateGate`, jalur Indodax wajib memeriksa
    `IndodaxRateGate` (`IndodaxMarketService`, `MtfCacheManager`, `LearningTradingEngine`,
-   `AgentMarketScanProvider`, `OrderBookDepthCache`) saat menerima HTTP `429`. Penjaga:
+   `MarketScanProvider`, `OrderBookDepthCache`) saat menerima HTTP `429`. Penjaga:
    `IndodaxRateGateTest` (3 uji).
 

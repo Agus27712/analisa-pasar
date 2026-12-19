@@ -28,28 +28,31 @@ fun DetailTechnicalDetailsSection(
     signal: AISignalState,
     price: Double,
     quoteAsset: String,
+    defaultExpanded: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    var showTechnicalDetails by remember { mutableStateOf(false) }
+    var showTechnicalDetails by remember(defaultExpanded) { mutableStateOf(defaultExpanded) }
 
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = TvCardBackground),
         border = BorderStroke(1.dp, TvBorder)
     ) {
-        Column(Modifier.padding(10.dp)) {
+        Column(Modifier.padding(14.dp)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { showTechnicalDetails = !showTechnicalDetails },
+                    .minimumInteractiveComponentSize()
+                    .clickable { showTechnicalDetails = !showTechnicalDetails }
+                    .padding(vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Tune, null, tint = TvBlue, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("INDIKATOR & OBSERVASI", color = TvBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Default.Tune, null, tint = TvCyan, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("INDIKATOR & OBSERVASI", color = TvCyan, fontSize = 11.5.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.6.sp)
                 }
                 Text(
                     text = if (showTechnicalDetails) "Tutup ▲" else "Lihat ▼",

@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicLong
  * - `get()` mencoba ulang 2 kali dengan jeda 200–400 ms;
  * - `getWithFallback()` lalu menembak 2–3 URL cadangan;
  * - `MtfCacheManager.safeFetch()` mengulang sekali lagi setelah 200 ms;
- * - pemanggil level atas (`AgentMarketScanProvider`, `MarketViewModel`) mengulang siklus
+ * - pemanggil level atas (`MarketScanProvider`, `MarketViewModel`) mengulang siklus
  *   berikutnya beberapa detik kemudian.
  *
  * Hasilnya satu kuota habis berubah menjadi puluhan permintaan per detik ke host yang

@@ -1,12 +1,19 @@
-package agu.analys.bridge
+package agu.analys.engine.scan
 
 import android.content.Context
 import agu.analys.config.MarketDataSource
+import agu.analys.config.StrategyMode
 import agu.analys.data.IndodaxSymbolRepository
-import agu.analys.data.TokocryptoSymbolRepository
+import agu.analys.engine.ModeSignalEvaluator
+import agu.analys.engine.ModeSignalInput
+import agu.analys.model.CandleBar
 import agu.analys.model.MarketTick
+import agu.analys.model.OrderBookItem
+import agu.analys.model.Timeframe
 import agu.analys.service.IndodaxMarketService
+import agu.analys.service.IndodaxRateGate
 import agu.analys.service.TokocryptoMarketService
+import agu.analys.service.TokocryptoRateGate
 import agu.analys.util.AppPreferences
 import agu.analys.util.DashboardRanking
 import agu.analys.util.ExchangeRateManager
@@ -15,55 +22,36 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Penyedia pemindaian seluruh pair pasar dan pemilihan 1 pair oleh agen.
+ * Penyedia pemindaian seluruh pair pasar aktif & evaluasi 3 mode engine (`ModeSignalEvaluator`).
  *
- * Aturan ketat yang dijaga di berkas ini:
- * 1. **Isolasi bursa aktif**: pemindaian hanya memproses bursa yang sedang aktif di
- *    `AppPreferences.marketDataSource` (TOKOCRYPTO saja atau INDODAX saja), tidak pernah
- *    mencampur dua bursa. Jika bursa aktif berubah di tengah pemindaian, hasil lama dibuang.
- * 2. **Pilihan agen tunggal (maksimal 1 pair)**: [selectPair] menolak input kosong/multi-pair
- *    dan memvalidasi pair terhadap listing bursa aktif. Pemilihan hanya menandai pair di
- *    Dashboard (`selection` StateFlow) tanpa mengubah/memindah layar Detail Coin.
+ * Isolasi ketat per bursa aktif (`AppPreferences.marketDataSource`) + gerbang HTTP 429 + tarif FEE_TRUTH.
  */
-object AgentMarketScanProvider {
+object MarketScanProvider {
 
     private const val CACHE_TTL_MS = 20_000L
-
-    /**
-     * Masa berlaku satu evaluasi Tahap 2 (engine scalping/intraday/swing per kandidat).
-     *
-     * Satu evaluasi = 1 ticker + 7 kline + 1 depth ≈ 9 permintaan. Dengan `DEFAULT_DEEP_EVAL`
-     * = 6 kandidat, satu siklus pemindaian menembak ~54 permintaan ke host gateway. TTL 20 detik
-     * membuat cache itu praktis tidak pernah terpakai, karena siklus pemindaian sendiri 20 detik
-     * — jadi beban 54 permintaan berjalan **terus-menerus**. 90 detik cukup: kandidat teratas
-     * jarang berganti, dan skor engine yang berumur ≤90 detik masih jujur untuk pemeringkatan.
-     */
     private const val DEEP_ANALYSIS_CACHE_TTL_MS = 90_000L
     private const val DEFAULT_DEEP_EVAL = 6
     private const val MAX_DEEP_EVAL = 10
+    private const val FETCH_TIMEOUT_MS = 15_000L
+    private const val CANDLE_LIMIT = 60
 
     private data class CachedScan(
         val ts: Long,
-        val output: AgentMarketScanOutput
+        val output: MarketScanOutput
     )
 
     private data class CachedDeepAnalysis(
         val ts: Long,
-        val analysis: AgentEngineAnalysis
+        val analysis: EngineAnalysisSnapshot
     )
 
     private val cacheByExchange = ConcurrentHashMap<String, CachedScan>()
     private val deepAnalysisCache = ConcurrentHashMap<String, CachedDeepAnalysis>()
-
-    private val _selection = MutableStateFlow<AgentPairSelection?>(null)
-    val selection: StateFlow<AgentPairSelection?> = _selection.asStateFlow()
 
     @Volatile
     private var prefsCache: AppPreferences? = null
@@ -75,34 +63,17 @@ object AgentMarketScanProvider {
         }
     }
 
-    fun currentSelection(): AgentPairSelection? = _selection.value
-
-    /**
-     * Bersihkan cache bursa lama dan kosongkan pilihan agen jika bursa pilihan tidak cocok
-     * dengan bursa aktif terbaru.
-     */
     fun onExchangeChanged(newActiveExchange: String) {
         val normEx = newActiveExchange.trim().uppercase()
         cacheByExchange.keys.filter { it != normEx }.forEach { cacheByExchange.remove(it) }
         deepAnalysisCache.keys.filter { !it.startsWith("$normEx|") }.forEach { deepAnalysisCache.remove(it) }
-        val current = _selection.value
-        if (current != null && !current.exchange.equals(normEx, ignoreCase = true)) {
-            _selection.value = null
-        }
     }
 
-    /** Hapus cache scan/analisis agar perubahan mode strategi segera tercermin pada push berikutnya. */
     fun invalidateScanCache() {
         cacheByExchange.clear()
         deepAnalysisCache.clear()
     }
 
-    /**
-     * Pindai seluruh pair **hanya pada bursa yang sedang aktif**.
-     *
-     * @param requestedExchange jika diisi dan berbeda dengan bursa aktif, permintaan ditolak
-     *                          (`available = false`) agar data antar bursa tidak pernah tercampur.
-     */
     suspend fun scanActiveExchange(
         context: Context,
         requestedExchange: String? = null,
@@ -110,7 +81,7 @@ object AgentMarketScanProvider {
         limit: Int = 0,
         deepEvalCount: Int = DEFAULT_DEEP_EVAL,
         forceRefresh: Boolean = false
-    ): AgentMarketScanOutput {
+    ): MarketScanOutput {
         val prefs = prefsFor(context)
         val activeSource = prefs.marketDataSource
         val activeName = activeSource.name
@@ -118,7 +89,7 @@ object AgentMarketScanProvider {
         if (!requestedExchange.isNullOrBlank() &&
             !requestedExchange.trim().equals(activeName, ignoreCase = true)
         ) {
-            return AgentMarketScanOutput(
+            return MarketScanOutput(
                 ts = System.currentTimeMillis(),
                 available = false,
                 exchange = activeName,
@@ -140,9 +111,8 @@ object AgentMarketScanProvider {
 
         if (!fullScan.available) return fullScan
 
-        // Pastikan setelah scan selesai bursa aktif belum berpindah
         if (prefs.marketDataSource != activeSource) {
-            return AgentMarketScanOutput(
+            return MarketScanOutput(
                 ts = System.currentTimeMillis(),
                 available = false,
                 exchange = prefs.marketDataSource.name,
@@ -171,20 +141,15 @@ object AgentMarketScanProvider {
         )
     }
 
-    /**
-     * Pindai langsung di memori dari snapshot ticker live (`MarketDataCoordinator.dashboardTicks`)
-     * tanpa melakukan request HTTP ticker seluruh pasar. Evaluasi Tahap 2 memakai ulang cache
-     * analisis (<20 detik) agar responsif secara event-driven namun tetap hemat jaringan.
-     */
     suspend fun scanFromLiveTicks(
         context: Context,
         expectedExchange: String,
         liveTicks: Collection<MarketTick>
-    ): AgentMarketScanOutput {
+    ): MarketScanOutput {
         val prefs = prefsFor(context)
         val activeSource = prefs.marketDataSource
         if (!activeSource.name.equals(expectedExchange.trim(), ignoreCase = true)) {
-            return AgentMarketScanOutput(
+            return MarketScanOutput(
                 ts = System.currentTimeMillis(),
                 available = false,
                 exchange = activeSource.name,
@@ -205,7 +170,7 @@ object AgentMarketScanProvider {
         } catch (c: CancellationException) {
             throw c
         } catch (t: Throwable) {
-            AgentMarketScanOutput(
+            MarketScanOutput(
                 ts = System.currentTimeMillis(),
                 available = false,
                 exchange = activeSource.name,
@@ -231,7 +196,7 @@ object AgentMarketScanProvider {
     private suspend fun runFreshScan(
         context: Context,
         source: MarketDataSource
-    ): AgentMarketScanOutput {
+    ): MarketScanOutput {
         return try {
             val nowMs = System.currentTimeMillis()
             if (!ExchangeRateManager.isRateAvailable()) {
@@ -254,7 +219,7 @@ object AgentMarketScanProvider {
             }
 
             if (ticks.isEmpty()) {
-                return AgentMarketScanOutput(
+                return MarketScanOutput(
                     ts = nowMs,
                     available = false,
                     exchange = source.name,
@@ -267,7 +232,7 @@ object AgentMarketScanProvider {
         } catch (c: CancellationException) {
             throw c
         } catch (t: Throwable) {
-            AgentMarketScanOutput(
+            MarketScanOutput(
                 ts = System.currentTimeMillis(),
                 available = false,
                 exchange = source.name,
@@ -281,10 +246,10 @@ object AgentMarketScanProvider {
         source: MarketDataSource,
         ticks: List<MarketTick>,
         usdtIdrRate: Double
-    ): AgentMarketScanOutput {
+    ): MarketScanOutput {
         val nowMs = System.currentTimeMillis()
         if (ticks.isEmpty()) {
-            return AgentMarketScanOutput(
+            return MarketScanOutput(
                 ts = nowMs,
                 available = false,
                 exchange = source.name,
@@ -294,16 +259,16 @@ object AgentMarketScanProvider {
         }
 
         val tickBySymbol = ticks.associateBy {
-            AgentEngineAnalysisMapper.normalizeSymbol(it.symbol) ?: it.symbol.uppercase()
+            EngineAnalysisMapper.normalizeSymbol(it.symbol) ?: it.symbol.uppercase()
         }
-        val scoredPairs = AgentMarketScanner.scoreAllPairs(
+        val scoredPairs = MarketPairScanner.scoreAllPairs(
             exchange = source.name,
             ticks = ticks,
             usdtIdrRate = usdtIdrRate
         )
 
         if (scoredPairs.isEmpty()) {
-            return AgentMarketScanOutput(
+            return MarketScanOutput(
                 ts = nowMs,
                 available = false,
                 exchange = source.name,
@@ -312,21 +277,16 @@ object AgentMarketScanProvider {
             )
         }
 
-        // Tahap 2: evaluasi mendalam `ModeSignalEvaluator` pada kandidat terbaik
-        // yang tidak overextended (memanfaatkan cache agar push live cepat & hemat API).
         val deepTargets = scoredPairs
             .filter { it.momentumTier != "OVEREXTENDED" }
             .ifEmpty { scoredPairs }
             .take(DEFAULT_DEEP_EVAL)
 
-        // Host ditutup 429: evaluasi baru = ~8 permintaan per kandidat ke host yang sama.
-        // Pakai analisis yang sudah ada di cache saja; kandidat tanpa cache tampil dengan
-        // `engineAnalysis = null` — lebih jujur daripada memaksa host yang sedang menolak.
         val nowGateMs = System.currentTimeMillis()
         val allowFreshDeep = if (source == MarketDataSource.TOKOCRYPTO) {
-            !agu.analys.service.TokocryptoRateGate.shouldBlock(nowGateMs)
+            !TokocryptoRateGate.shouldBlock(nowGateMs)
         } else {
-            !agu.analys.service.IndodaxRateGate.shouldBlock(nowGateMs)
+            !IndodaxRateGate.shouldBlock(nowGateMs)
         }
 
         val sem = Semaphore(3)
@@ -339,14 +299,14 @@ object AgentMarketScanProvider {
                         ?.analysis
                         ?.copy(price = item.price)
 
-                    val analysis: AgentEngineAnalysis? = if (cachedDeep != null) {
+                    val analysis: EngineAnalysisSnapshot? = if (cachedDeep != null) {
                         cachedDeep
                     } else if (!allowFreshDeep) {
                         null
                     } else {
                         sem.withPermit {
                             runCatching {
-                                AgentEngineAnalysisProvider.evaluateWithKnownTick(
+                                evaluateWithKnownTick(
                                     context = context,
                                     norm = item.symbol,
                                     source = source,
@@ -363,7 +323,7 @@ object AgentMarketScanProvider {
                         }
                     }
 
-                    AgentMarketScanCandidate(
+                    MarketScanCandidate(
                         rank = idx + 1,
                         symbol = item.symbol,
                         baseAsset = item.baseAsset,
@@ -392,7 +352,7 @@ object AgentMarketScanProvider {
         }
         val summary = "${source.name}: ${scoredPairs.size} pair dipindai, $bullishCount berbias naik. Teratas: $topDesc"
 
-        return AgentMarketScanOutput(
+        return MarketScanOutput(
             ts = System.currentTimeMillis(),
             available = true,
             exchange = source.name,
@@ -405,69 +365,150 @@ object AgentMarketScanProvider {
         )
     }
 
-    /**
-     * Tetapkan **tepat 1 pair** pilihan agen untuk ditandai di Dashboard (tanpa memindah Detail Coin).
-     */
-    fun selectPair(
+    internal suspend fun evaluateWithKnownTick(
         context: Context,
-        rawSymbol: String,
-        reason: String? = null
-    ): AgentPairSelectionResponse {
+        norm: String,
+        source: MarketDataSource,
+        prefetchedTick: MarketTick? = null
+    ): EngineAnalysisSnapshot {
+        val nowMs = System.currentTimeMillis()
+        if (source == MarketDataSource.TOKOCRYPTO && TokocryptoRateGate.shouldBlock(nowMs)) {
+            return EngineAnalysisSnapshot(
+                symbol = norm,
+                available = false,
+                exchange = source.name,
+                error = "Host data Tokocrypto sedang dalam jeda 429 (rate limit)."
+            )
+        }
+        if (source == MarketDataSource.INDODAX && IndodaxRateGate.shouldBlock(nowMs)) {
+            return EngineAnalysisSnapshot(
+                symbol = norm,
+                available = false,
+                exchange = source.name,
+                error = "Host data Indodax sedang dalam jeda 429 (rate limit)."
+            )
+        }
+
         val prefs = prefsFor(context)
-        val activeSource = prefs.marketDataSource
-        val norm = AgentMarketScanner.parseSingleSymbolInput(rawSymbol)
-            ?: return AgentPairSelectionResponse(
-                success = false,
-                message = "Input pilihan agen harus tepat 1 simbol pair yang valid (tidak boleh kosong atau lebih dari 1 pair): '$rawSymbol'."
-            )
+        return try {
+            coroutineScope {
+                val tickerJob = if (prefetchedTick != null) null else async {
+                    withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetchTicker(source, norm) }
+                }
+                val h1Job = async { withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetchCandles(source, norm, Timeframe.H1) }.orEmpty() }
+                val h4Job = async { withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetchCandles(source, norm, Timeframe.H4) }.orEmpty() }
+                val d1Job = async { withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetchCandles(source, norm, Timeframe.D1) }.orEmpty() }
+                val m15Job = async { withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetchCandles(source, norm, Timeframe.M15) }.orEmpty() }
+                val m5Job = async { withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetchCandles(source, norm, Timeframe.M5) }.orEmpty() }
+                val m1Job = async { withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetchCandles(source, norm, Timeframe.M1) }.orEmpty() }
+                val bookJob = async { withTimeoutOrNull(FETCH_TIMEOUT_MS) { fetchOrderBook(source, norm) } }
 
-        val quote = AgentEngineAnalysisMapper.quoteOf(norm)
-        if (activeSource == MarketDataSource.INDODAX && quote != "IDR") {
-            return AgentPairSelectionResponse(
-                success = false,
-                message = "Indodax hanya melayani pair IDR; '$norm' ditolak pada bursa aktif ${activeSource.name}."
+                val tick = prefetchedTick ?: tickerJob?.await()
+                val price = tick?.price ?: 0.0
+                if (price <= 0.0) {
+                    return@coroutineScope EngineAnalysisSnapshot(
+                        symbol = norm,
+                        available = false,
+                        exchange = source.name,
+                        error = "Ticker atau harga $norm belum tersedia dari bursa."
+                    )
+                }
+
+                val h1 = h1Job.await()
+                val h4 = h4Job.await()
+                val d1 = d1Job.await()
+                val m15 = m15Job.await()
+                val m5 = m5Job.await()
+                val m1 = m1Job.await()
+                val (bids, asks) = bookJob.await() ?: (emptyList<OrderBookItem>() to emptyList())
+
+                val evalNowMs = System.currentTimeMillis()
+                val fees = prefs.feeConfigFor(norm, source.name)
+
+                val baseInput = ModeSignalInput(
+                    mode = StrategyMode.SCALPING,
+                    symbol = norm,
+                    price = price,
+                    nowMs = evalNowMs,
+                    change24h = tick?.change24h ?: Double.NaN,
+                    h1Candles = h1.dropLast(1),
+                    h4Candles = h4.dropLast(1),
+                    d1Candles = d1,
+                    m15Candles = m15,
+                    m5Candles = m5,
+                    m1Candles = m1,
+                    bids = bids,
+                    asks = asks,
+                    fees = fees
+                )
+
+                val scalp = safeEval { ModeSignalEvaluator.evaluate(baseInput.copy(mode = StrategyMode.SCALPING)) }
+                val intraday = safeEval { ModeSignalEvaluator.evaluate(baseInput.copy(mode = StrategyMode.OFFICE_DAILY)) }
+                val swing = safeEval { ModeSignalEvaluator.evaluate(baseInput.copy(mode = StrategyMode.SWING)) }
+
+                val scalpDto = scalp?.let { EngineAnalysisMapper.scalpingOf(it.signal, price) }
+                val intradayDto = intraday?.let { EngineAnalysisMapper.intradayOf(it.signal) }
+                val swingDto = swing?.let { EngineAnalysisMapper.swingOf(it.signal, it.indicators) }
+                val indicators = (scalp?.indicators ?: intraday?.indicators ?: swing?.indicators)
+                    ?.let { EngineAnalysisMapper.indicatorsOf(it) }
+
+                val bias = EngineAnalysisMapper.overallBias(
+                    listOfNotNull(scalpDto?.action, intradayDto?.action, swingDto?.action)
+                )
+
+                EngineAnalysisSnapshot(
+                    symbol = norm,
+                    available = true,
+                    source = "ENGINE_EVALUATOR",
+                    exchange = source.name,
+                    price = price,
+                    scalping = scalpDto,
+                    intraday = intradayDto,
+                    swing = swingDto,
+                    indicators = indicators,
+                    overallBias = bias,
+                    ts = evalNowMs
+                )
+            }
+        } catch (c: CancellationException) {
+            throw c
+        } catch (t: Throwable) {
+            EngineAnalysisSnapshot(
+                symbol = norm,
+                available = false,
+                exchange = source.name,
+                error = "Analisis engine gagal: ${t.javaClass.simpleName}: ${t.message ?: "tanpa pesan"}"
             )
         }
-
-        if (!DashboardRanking.symbolListed(activeSource, norm)) {
-            return AgentPairSelectionResponse(
-                success = false,
-                message = "Pair '$norm' tidak terdaftar/aktif di bursa ${activeSource.name}."
-            )
-        }
-
-        val selection = AgentPairSelection(
-            symbol = norm,
-            exchange = activeSource.name,
-            reason = reason?.trim()?.takeIf { it.isNotBlank() },
-            selectedAt = System.currentTimeMillis(),
-            cleared = false
-        )
-        _selection.value = selection
-        AgentOutputBridge.getInstance(context).emitAgentSelection(selection)
-        return AgentPairSelectionResponse(
-            success = true,
-            message = "Pair pilihan agen disetel ke $norm (${activeSource.name}) dan ditandai di Dashboard.",
-            selection = selection
-        )
     }
 
-    /** Hapus tanda pilihan pair agen dari Dashboard. */
-    fun clearPair(context: Context): AgentPairSelectionResponse {
-        val activeName = prefsFor(context).marketDataSource.name
-        _selection.value = null
-        val clearedEvent = AgentPairSelection(
-            symbol = "",
-            exchange = activeName,
-            reason = null,
-            selectedAt = System.currentTimeMillis(),
-            cleared = true
-        )
-        AgentOutputBridge.getInstance(context).emitAgentSelection(clearedEvent)
-        return AgentPairSelectionResponse(
-            success = true,
-            message = "Pilihan pair agen di Dashboard dikosongkan.",
-            selection = null
-        )
+    private suspend fun fetchTicker(source: MarketDataSource, symbol: String) = when (source) {
+        MarketDataSource.TOKOCRYPTO -> TokocryptoMarketService.fetchTicker(symbol)
+        MarketDataSource.INDODAX -> IndodaxMarketService.fetchTicker(symbol)
+    }
+
+    private suspend fun fetchCandles(
+        source: MarketDataSource,
+        symbol: String,
+        timeframe: Timeframe
+    ): List<CandleBar> = when (source) {
+        MarketDataSource.TOKOCRYPTO -> TokocryptoMarketService.fetchCandles(symbol, timeframe, CANDLE_LIMIT)
+        MarketDataSource.INDODAX -> IndodaxMarketService.fetchCandles(symbol, timeframe, CANDLE_LIMIT)
+    }
+
+    private suspend fun fetchOrderBook(
+        source: MarketDataSource,
+        symbol: String
+    ): Pair<List<OrderBookItem>, List<OrderBookItem>> = when (source) {
+        MarketDataSource.TOKOCRYPTO -> TokocryptoMarketService.fetchOrderBook(symbol, 20)
+        MarketDataSource.INDODAX -> IndodaxMarketService.fetchOrderBook(symbol, 20)
+    }
+
+    private inline fun <T> safeEval(block: () -> T): T? = try {
+        block()
+    } catch (c: CancellationException) {
+        throw c
+    } catch (_: Throwable) {
+        null
     }
 }

@@ -56,6 +56,7 @@ fun SignalHistoryPanel(
     currentSymbol: String,
     position: SpotPosition = SpotPosition(),
     onOpenAllLogs: () -> Unit = {},
+    defaultExpanded: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val currentQuote = remember(currentSymbol) {
@@ -83,11 +84,11 @@ fun SignalHistoryPanel(
     val ownershipColor = if (position.isHolding) TvGreen else TvTextSecondary
     val context = androidx.compose.ui.platform.LocalContext.current
     val positionStore = remember(context) { SpotPositionStore(context) }
-    var expanded by remember { mutableStateOf(false) }
+    var expanded by remember(defaultExpanded) { mutableStateOf(defaultExpanded) }
 
     Card(
-        modifier = modifier.fillMaxWidth().border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(20.dp)),
-        shape = RoundedCornerShape(20.dp),
+        modifier = modifier.fillMaxWidth().border(1.dp, TvBorder, RoundedCornerShape(16.dp)),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = TvCardBackground)
     ) {
         Column(Modifier.padding(18.dp).fillMaxWidth()) {

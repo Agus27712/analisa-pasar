@@ -44,17 +44,6 @@
 -keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
 
-# Ktor 2.3.9: deteksi debugger JVM opsional, bukan API Android.
-# IntellijIdeaDebugDetector menangkap Throwable dan mengembalikan false
-# ketika ManagementFactory/RuntimeMXBean tidak tersedia. Jangan perluas ke Netty.
--dontwarn java.lang.management.ManagementFactory
--dontwarn java.lang.management.RuntimeMXBean
-
-# Agent Bridge V2: model @Serializable + server di paket ini dipakai saat runtime.
-# Tanpa ini, rilis R8 bisa membuang serializer hasil plugin dan bridge gagal saat dipakai.
--keep class agu.analys.bridge.** { *; }
--keepclassmembers class agu.analys.bridge.** { *; }
-
 # Compose
 -keep class androidx.compose.** { *; }
 -dontwarn androidx.compose.**
@@ -73,27 +62,4 @@
 
 # Prevent stripping of BuildConfig
 -keep class agu.analys.BuildConfig { *; }
-
-# Netty & Ktor Server (Agent Bridge V2)
--dontwarn io.netty.**
--dontwarn io.ktor.**
--dontwarn org.conscrypt.**
--dontwarn org.bouncycastle.**
--dontwarn sun.misc.Unsafe
--dontwarn java.lang.management.**
--dontwarn javax.naming.**
--dontwarn com.google.protobuf.**
--dontwarn com.ning.compress.**
--dontwarn net.jpountz.lz4.**
--dontwarn com.github.luben.zstd.**
--dontwarn org.jboss.marshalling.**
--dontwarn org.apache.commons.logging.**
--dontwarn org.apache.log4j.**
-
--keep class io.netty.** { *; }
--keep interface io.netty.** { *; }
--keep class io.ktor.** { *; }
--keep interface io.ktor.** { *; }
--keep class agu.analys.bridge.** { *; }
--keepclassmembers class agu.analys.bridge.** { *; }
 

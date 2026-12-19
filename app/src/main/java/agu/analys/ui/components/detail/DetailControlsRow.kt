@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,25 +49,28 @@ fun DetailControlsRow(
     ) {
         // Timeframe Chips (Grup Kiri) - STATIS tanpa scroll agar mudah di-tap cepat
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             listOf(Timeframe.M1, Timeframe.M15, Timeframe.H1, Timeframe.H4, Timeframe.D1).forEach { tf ->
                 val isSelected = selectedTimeframe == tf
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) TvBlue.copy(alpha = 0.15f) else TvSurface)
-                        .border(1.dp, if (isSelected) TvBlue else TvBorder, RoundedCornerShape(8.dp))
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(if (isSelected) TvCyan.copy(alpha = 0.14f) else TvSurface)
+                        .border(1.dp, if (isSelected) TvCyan.copy(alpha = 0.6f) else TvBorder, RoundedCornerShape(9.dp))
                         .clickable { onSelectTimeframe(tf) }
-                        .padding(horizontal = 7.dp, vertical = 5.dp),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = tf.label.uppercase(),
-                        color = if (isSelected) TvBlue else TvTextSecondary,
-                        fontSize = 11.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        color = if (isSelected) TvCyan else TvTextSecondary,
+                        style = MonoNumberStyle.copy(
+                            fontSize = 11.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
                     )
                 }
             }
@@ -167,20 +171,20 @@ fun DetailQuickActionButton(
     onClick: () -> Unit
 ) {
     Surface(
+        onClick = onClick,
         modifier = Modifier
-            .size(30.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick),
+            .minimumInteractiveComponentSize()
+            .size(34.dp),
         color = bgColor,
         border = BorderStroke(1.dp, borderColor),
-        shape = RoundedCornerShape(8.dp)
+        shape = RoundedCornerShape(9.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = tint,
-                modifier = Modifier.size(15.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
     }

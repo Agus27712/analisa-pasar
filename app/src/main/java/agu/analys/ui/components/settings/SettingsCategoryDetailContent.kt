@@ -1,6 +1,8 @@
 package agu.analys.ui.components.settings
 
 import android.content.Context
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,6 +89,8 @@ fun SettingsCategoryDetailContent(
     onOpenSetupDialog: () -> Unit,
     onRequirePinUnlock: () -> Unit,
     onWipeCredentials: () -> Unit,
+    isNotificationsEnabled: Boolean,
+    onNotificationsEnabledChange: (Boolean) -> Unit,
     isNotifyPriceAlertsEnabled: Boolean,
     isNotifyCandidateBuyEnabled: Boolean,
     isNotifyTrailingStopEnabled: Boolean,
@@ -372,60 +376,85 @@ fun SettingsCategoryDetailContent(
         }
 
         SettingsCategory.NOTIFICATIONS -> {
-            SectionHeader("PREFERENSI NOTIFIKASI APLIKASI")
-            Text(
-                text = "Aktifkan atau matikan notifikasi spesifik di bawah ini agar Anda hanya menerima informasi peringatan yang Anda inginkan.",
-                color = TvTextSecondary,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
+            SectionHeader("KONTROL UTAMA NOTIFIKASI")
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = TvCardBackground),
-                border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isNotificationsEnabled) TvGreen.copy(alpha = 0.45f) else TvBorder
+                )
             ) {
-                Column {
-                    AndroidPreferenceSwitchItem(
-                        icon = Icons.Default.NotificationsActive,
-                        iconTint = Color(0xFFFF7043),
-                        iconBackground = Color(0xFFFF7043).copy(alpha = 0.15f),
-                        title = "Trading & Price Alerts",
-                        subtitle = "Notifikasi harga target, sinyal strategi, dan trailing stop loss",
-                        checked = isNotifyPriceAlertsEnabled,
-                        onCheckedChange = { viewModel.setNotifyPriceAlertsEnabled(it) }
+                AndroidPreferenceSwitchItem(
+                    icon = if (isNotificationsEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsOff,
+                    iconTint = if (isNotificationsEnabled) Color(0xFFFF7043) else TvTextSecondary,
+                    iconBackground = (if (isNotificationsEnabled) Color(0xFFFF7043) else TvTextSecondary).copy(alpha = 0.14f),
+                    title = "Notifikasi Trading & Sinyal",
+                    subtitle = if (isNotificationsEnabled) "Push notifikasi aktif untuk semua saluran terpilih" else "Nonaktif — seluruh push peringatan dijeda",
+                    checked = isNotificationsEnabled,
+                    onCheckedChange = onNotificationsEnabledChange
+                )
+            }
+
+            AnimatedVisibility(visible = isNotificationsEnabled) {
+                Column(modifier = Modifier.padding(top = 16.dp)) {
+                    SectionHeader("SALURAN PERINGATAN")
+                    Text(
+                        text = "Pilih jenis peringatan yang tetap diizinkan mengirim notifikasi ke perangkat Anda.",
+                        color = TvTextSecondary,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp,
+                        modifier = Modifier.padding(bottom = 10.dp)
                     )
-                    HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
-                    AndroidPreferenceSwitchItem(
-                        icon = Icons.Default.NotificationsActive,
-                        iconTint = Color(0xFFFF7043),
-                        iconBackground = Color(0xFFFF7043).copy(alpha = 0.15f),
-                        title = "Notifikasi Pair Ready & Sinyal Buy",
-                        subtitle = "Sinyal koin kandidat strategi yang siap entry / buy",
-                        checked = isNotifyCandidateBuyEnabled,
-                        onCheckedChange = { viewModel.setNotifyCandidateBuyEnabled(it) }
-                    )
-                    HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
-                    AndroidPreferenceSwitchItem(
-                        icon = Icons.Default.TrendingUp,
-                        iconTint = Color(0xFFFF7043),
-                        iconBackground = Color(0xFFFF7043).copy(alpha = 0.15f),
-                        title = "Notifikasi Trailing Stop & Eksekusi",
-                        subtitle = "Sinyal kenaikan trailing profit dan eksekusi jual otomatis saat reversal",
-                        checked = isNotifyTrailingStopEnabled,
-                        onCheckedChange = { viewModel.setNotifyTrailingStopEnabled(it) }
-                    )
-                    HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
-                    AndroidPreferenceSwitchItem(
-                        icon = Icons.Default.WarningAmber,
-                        iconTint = TvRed,
-                        iconBackground = TvRed.copy(alpha = 0.15f),
-                        title = "Notifikasi Exit Darurat & Stop Loss",
-                        subtitle = "Peringatan darurat saat Stop Loss tersentuh atau terjadi Flash Dump / penurunan drastis",
-                        checked = isNotifyEmergencyExitEnabled,
-                        onCheckedChange = { viewModel.setNotifyEmergencyExitEnabled(it) }
-                    )
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+                        border = BorderStroke(1.dp, TvBorder)
+                    ) {
+                        Column {
+                            AndroidPreferenceSwitchItem(
+                                icon = Icons.Default.NotificationsActive,
+                                iconTint = Color(0xFFFF7043),
+                                iconBackground = Color(0xFFFF7043).copy(alpha = 0.14f),
+                                title = "Trading & Price Alerts",
+                                subtitle = "Notifikasi harga target, sinyal strategi, dan trailing stop loss",
+                                checked = isNotifyPriceAlertsEnabled,
+                                onCheckedChange = { viewModel.setNotifyPriceAlertsEnabled(it) }
+                            )
+                            HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
+                            AndroidPreferenceSwitchItem(
+                                icon = Icons.Default.NotificationsActive,
+                                iconTint = Color(0xFFFF7043),
+                                iconBackground = Color(0xFFFF7043).copy(alpha = 0.14f),
+                                title = "Notifikasi Pair Ready & Sinyal Buy",
+                                subtitle = "Sinyal koin kandidat strategi yang siap entry / buy",
+                                checked = isNotifyCandidateBuyEnabled,
+                                onCheckedChange = { viewModel.setNotifyCandidateBuyEnabled(it) }
+                            )
+                            HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
+                            AndroidPreferenceSwitchItem(
+                                icon = Icons.Default.TrendingUp,
+                                iconTint = Color(0xFFFF7043),
+                                iconBackground = Color(0xFFFF7043).copy(alpha = 0.14f),
+                                title = "Notifikasi Trailing Stop & Eksekusi",
+                                subtitle = "Sinyal kenaikan trailing profit dan eksekusi jual otomatis saat reversal",
+                                checked = isNotifyTrailingStopEnabled,
+                                onCheckedChange = { viewModel.setNotifyTrailingStopEnabled(it) }
+                            )
+                            HorizontalDivider(color = TvBorder.copy(alpha = 0.5f), thickness = 0.5.dp)
+                            AndroidPreferenceSwitchItem(
+                                icon = Icons.Default.WarningAmber,
+                                iconTint = TvRed,
+                                iconBackground = TvRed.copy(alpha = 0.14f),
+                                title = "Notifikasi Exit Darurat & Stop Loss",
+                                subtitle = "Peringatan darurat saat Stop Loss tersentuh atau terjadi penurunan drastis",
+                                checked = isNotifyEmergencyExitEnabled,
+                                onCheckedChange = { viewModel.setNotifyEmergencyExitEnabled(it) }
+                            )
+                        }
+                    }
                 }
             }
         }

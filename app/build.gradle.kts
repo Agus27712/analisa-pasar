@@ -27,7 +27,7 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.devtools.ksp)
-  alias(libs.plugins.google.services)
+  // alias(libs.plugins.google.services)
 }
 
 android {
@@ -37,8 +37,8 @@ android {
     applicationId = "agu.analys"
     minSdk = 24
     targetSdk = 35
-    versionCode = providers.gradleProperty("VERSION_CODE").map(String::toInt).getOrElse(95)
-    versionName = "3.9.7"
+    versionCode = providers.gradleProperty("VERSION_CODE").map(String::toInt).getOrElse(96)
+    versionName = "3.9.8"
 
     buildConfigField("String", "GEMINI_API_KEY", "\"${getSecret("GEMINI_API_KEY")}\"")
   }
@@ -102,22 +102,7 @@ android {
     unitTests.isReturnDefaultValues = true
     unitTests.isIncludeAndroidResources = true
   }
-  sourceSets {
-    getByName("main") {
-      // Ekstensi OMP dibundel dari tools/oh-my-pi-extension (sumber kebenaran tunggal),
-      // bukan disalin ke src/main/assets agar tidak jadi duplikat yang basi.
-      assets.srcDir(File(layout.buildDirectory.get().asFile, "generated/omp-assets"))
-    }
-  }
 }
-
-val syncOmpExtensionAssets = tasks.register<Copy>("syncOmpExtensionAssets") {
-  from(layout.projectDirectory.dir("../tools/oh-my-pi-extension")) {
-    include("index.ts", "test-v2.sh", "APPLY_BRIDGE_V2.sh")
-  }
-  into(layout.buildDirectory.dir("generated/omp-assets/omp-extension"))
-}
-tasks.named("preBuild") { dependsOn(syncOmpExtensionAssets) }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
@@ -152,15 +137,10 @@ dependencies {
   implementation(libs.androidx.room.ktx)
   implementation(libs.androidx.work.runtime.ktx)
   implementation(libs.ta4j.core)
-  implementation(libs.ktor.server.core)
-  implementation(libs.ktor.server.cio)
-  implementation(libs.ktor.server.websockets)
-  implementation(libs.ktor.server.content.negotiation)
-  implementation(libs.ktor.serialization.kotlinx.json)
-  implementation(platform(libs.firebase.bom))
-  implementation(libs.firebase.ai)
-  implementation(libs.firebase.appcheck.recaptcha)
-  implementation(libs.firebase.appcheck.debug)
+  // implementation(platform(libs.firebase.bom))
+  // implementation(libs.firebase.ai)
+  // implementation(libs.firebase.appcheck.recaptcha)
+  // implementation(libs.firebase.appcheck.debug)
   implementation(libs.androidx.fragment.ktx)
   ksp(libs.androidx.room.compiler)
   testImplementation(libs.junit)

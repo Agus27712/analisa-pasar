@@ -70,16 +70,7 @@ fun DashboardScreen(
     val newsScreenerState by viewModel.newsScreenerState.collectAsState()
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val dashboardAllLimit by viewModel.dashboardAllLimit.collectAsState()
-    val agentSelectedPair by viewModel.agentSelectedPair.collectAsState()
     val geminiAutoState by viewModel.geminiAutoTradeState.collectAsState()
-
-    val activeAgentSelection = remember(agentSelectedPair, marketDataSource) {
-        agentSelectedPair?.takeIf {
-            !it.cleared &&
-                it.symbol.isNotBlank() &&
-                it.exchange.equals(marketDataSource.name, ignoreCase = true)
-        }
-    }
 
     val selectedQuickFilter by viewModel.dashboardQuickFilter.collectAsState()
     var currentTab by remember { mutableStateOf(NavTab.WATCHLIST) }
@@ -315,26 +306,10 @@ fun DashboardScreen(
         selectedQuickFilter,
         allVolumeSortedPairs,
         filteredFocusPairs,
-        dashboardAllLimit,
-        activeAgentSelection,
-        marketDataSource
+        dashboardAllLimit
     ) {
         when (selectedQuickFilter) {
-            DashboardQuickFilter.ALL -> {
-                val basePage = allVolumeSortedPairs.take(dashboardAllLimit)
-                val agentSym = activeAgentSelection?.symbol
-                if (agentSym != null &&
-                    basePage.none { it.symbol.equals(agentSym, ignoreCase = true) } &&
-                    agu.analys.util.DashboardRanking.symbolListed(marketDataSource, agentSym)
-                ) {
-                    val agentPair = allVolumeSortedPairs.firstOrNull {
-                        it.symbol.equals(agentSym, ignoreCase = true)
-                    } ?: TradingPair.fromCustomSymbol(agentSym, marketDataSource.defaultQuoteAsset)
-                    listOf(agentPair) + basePage
-                } else {
-                    basePage
-                }
-            }
+            DashboardQuickFilter.ALL -> allVolumeSortedPairs.take(dashboardAllLimit)
             DashboardQuickFilter.STRONG_SIGNAL,
             DashboardQuickFilter.HOLDING,
             DashboardQuickFilter.WATCHLIST -> filteredFocusPairs
@@ -434,16 +409,16 @@ fun DashboardScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = focusListTitle,
                     color = TvCyan,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = 0.8.sp
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.9.sp
                 )
                 Text(
                     text = if (selectedQuickFilter == DashboardQuickFilter.ALL) {
@@ -452,8 +427,7 @@ fun DashboardScreen(
                         "${displayedPairs.size} aset"
                     },
                     color = TvTextSecondary,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium
+                    style = MonoNumberStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 )
             }
 
@@ -463,8 +437,8 @@ fun DashboardScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (displayedPairs.isEmpty()) {
                     item {
@@ -531,7 +505,6 @@ fun DashboardScreen(
                             }
                         }
 
-                        val isAgentPicked = activeAgentSelection?.symbol?.equals(pair.symbol, ignoreCase = true) == true
                         FocusCoinCard(
                             data = FocusCoinCardData(
                                 pair = pair,
@@ -541,9 +514,7 @@ fun DashboardScreen(
                                 badges = effectiveBadges,
                                 isFavorite = favSymbols.contains(pair.symbol),
                                 maxVolume = maxVolume,
-                                isTopPicked = (pair.symbol == displayedPairs.firstOrNull()?.symbol),
-                                isAgentSelected = isAgentPicked,
-                                agentSelectionReason = if (isAgentPicked) activeAgentSelection?.reason else null
+                                isTopPicked = (pair.symbol == displayedPairs.firstOrNull()?.symbol)
                             ),
                             onToggleFavorite = { viewModel.toggleFavorite(pair.symbol) },
                             onClick = {
@@ -632,8 +603,9 @@ fun DashboardScreen(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 68.dp)
+                .padding(end = 16.dp, bottom = 72.dp)
                 .offset { IntOffset(fabOffsetX.roundToInt(), fabOffsetY.roundToInt()) }
+                .minimumInteractiveComponentSize()
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
@@ -664,32 +636,26 @@ fun DashboardScreen(
                 .testTag("floating_ai_screener_btn")
         ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFF1E1B4B),
-                shadowElevation = 5.dp,
+                shape = RoundedCornerShape(20.dp),
+                color = TvSurfaceVariant,
+                shadowElevation = 6.dp,
                 border = androidx.compose.foundation.BorderStroke(
                     1.dp,
                     Brush.linearGradient(
-                        listOf(Color(0xFF818CF8), Color(0xFF38BDF8))
+                        listOf(TvCyan.copy(alpha = 0.7f), TvBlue.copy(alpha = 0.7f))
                     )
                 )
             ) {
                 Row(
-                    modifier = Modifier
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(Color(0xFF312E81), Color(0xFF0369A1))
-                            )
-                        )
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Text("✨", fontSize = 11.sp)
+                    Text("✨", fontSize = 12.sp)
                     Text(
                         text = "AI Screener",
-                        color = Color.White,
-                        fontSize = 10.5.sp,
+                        color = TvTextPrimary,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.2.sp
                     )

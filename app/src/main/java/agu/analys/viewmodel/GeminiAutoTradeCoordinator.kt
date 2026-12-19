@@ -7,9 +7,9 @@ import agu.analys.ai.GeminiAutoTradeUiState
 import agu.analys.ai.GeminiAutoTradeValidator
 import agu.analys.ai.GeminiDecisionLog
 import agu.analys.ai.GeminiDecisionPayload
-import agu.analys.bridge.AgentMarketScanCandidate
-import agu.analys.bridge.AgentMarketScanOutput
-import agu.analys.bridge.AgentMarketScanProvider
+import agu.analys.engine.scan.MarketScanCandidate
+import agu.analys.engine.scan.MarketScanOutput
+import agu.analys.engine.scan.MarketScanProvider
 import agu.analys.config.FeeSchedule
 import agu.analys.config.MarketDataSource
 import agu.analys.data.OrderBookDepthCache
@@ -49,8 +49,7 @@ import kotlin.coroutines.resume
  * Koordinator eksekusi otonom berbasis Firebase AI Logic (Gemini).
  *
  * Peran penuh:
- * - Memilih maksimal 1 pair terbaik di bursa aktif (ditandai di Dashboard via
- *   [AgentMarketScanProvider.selectPair] tanpa memindah Detail Coin).
+ * - Memilih maksimal 1 pair terbaik di bursa aktif (ditampilkan di kartu Gemini Auto-Pilot).
  * - Mengevaluasi entry BUY / HOLD / WAIT dan posisi terbuka (HOLD / EXIT_SELL).
  * - Mengeksekusi order Taker (`MARKET`) langsung di mode Paper atau Real sesuai mode aktif.
  * - Penjaga deterministik: batas posisi, cooldown, spread, Net R:R setelah fee Taker + slippage,
@@ -149,6 +148,7 @@ class GeminiAutoTradeCoordinator(
     }
 
     fun onExchangeChanged(newExchange: String) {
+        MarketScanProvider.onExchangeChanged(newExchange)
         refreshModeAndGuards()
         if (_uiState.value.config.enabled) {
             startLoop()
@@ -357,17 +357,17 @@ class GeminiAutoTradeCoordinator(
         }
 
         val liveTicks = dashboardTicksProvider()
-        val scanOutput: AgentMarketScanOutput = if (rateBlocked) {
-            AgentMarketScanProvider.scanFromLiveTicks(appContext, activeExchange, liveTicks.values)
+        val scanOutput: MarketScanOutput = if (rateBlocked) {
+            MarketScanProvider.scanFromLiveTicks(appContext, activeExchange, liveTicks.values)
         } else {
-            val fresh = AgentMarketScanProvider.scanActiveExchange(
+            val fresh = MarketScanProvider.scanActiveExchange(
                 context = appContext,
                 requestedExchange = activeExchange,
                 deepEvalCount = 6,
                 forceRefresh = false
             )
             if (fresh.available) fresh else {
-                AgentMarketScanProvider.scanFromLiveTicks(appContext, activeExchange, liveTicks.values)
+                MarketScanProvider.scanFromLiveTicks(appContext, activeExchange, liveTicks.values)
             }
         }
 
@@ -404,7 +404,8 @@ class GeminiAutoTradeCoordinator(
 
         val payload: GeminiDecisionPayload = FirebaseGeminiClient.generateTradingDecision(
             prompt = prompt,
-            systemInstruction = systemInstruction
+            systemInstruction = systemInstruction,
+            apiKey = prefs.geminiApiKey
         )
 
         // Pastikan bursa aktif tidak berpindah saat Gemini sedang berpikir
@@ -461,18 +462,10 @@ class GeminiAutoTradeCoordinator(
             }
         }
 
-        // 3. Tandai pilihan maksimal 1 pair di Dashboard (tanpa memindah layar Detail Coin)
+        // 3. Validasi pilihan maksimal 1 pair di bursa aktif
         val pickedPair = payload.selectedPair.trim().uppercase().replace("_", "")
-        var selectionHighlightMsg: String? = null
-        if (pickedPair.isNotBlank()) {
-            val selectRes = AgentMarketScanProvider.selectPair(
-                context = appContext,
-                rawSymbol = pickedPair,
-                reason = "Gemini (${payload.confidence}%): ${payload.selectedReason.ifBlank { payload.marketRegime }}"
-            )
-            if (selectRes.success) {
-                selectionHighlightMsg = selectRes.selection?.symbol
-            }
+        val validPickedPair = pickedPair.takeIf {
+            it.isNotBlank() && DashboardRanking.symbolListed(source, it)
         }
 
         // 4. Validasi & eksekusi BUY Taker jika diminta Gemini
@@ -561,7 +554,7 @@ class GeminiAutoTradeCoordinator(
                 timestampMs = System.currentTimeMillis(),
                 exchange = activeExchange,
                 executionMode = modeLabel,
-                selectedPair = selectionHighlightMsg ?: pickedPair,
+                selectedPair = validPickedPair ?: pickedPair,
                 action = entryLogAction,
                 executed = entryExecuted,
                 confidence = payload.confidence,
@@ -579,7 +572,7 @@ class GeminiAutoTradeCoordinator(
                 activeExchange = activeExchange,
                 lastModelUsed = "${payload.modelUsed} (${payload.thinkingLevel})",
                 lastEvalAtMs = System.currentTimeMillis(),
-                selectedPair = selectionHighlightMsg ?: pickedPair.ifBlank { state.selectedPair },
+                selectedPair = validPickedPair ?: pickedPair.ifBlank { state.selectedPair },
                 selectedReason = payload.selectedReason.ifBlank { state.selectedReason },
                 lastActionSummary = finalSummary,
                 managedPositionCount = updatedCount,
@@ -842,7 +835,7 @@ class GeminiAutoTradeCoordinator(
         usdtIdrRate: Double,
         slippagePct: Double,
         config: GeminiAutoTradeConfig,
-        scan: AgentMarketScanOutput,
+        scan: MarketScanOutput,
         openPositions: List<SpotPosition>,
         liveTicks: Map<String, MarketTick>
     ): String = buildString {
@@ -912,7 +905,7 @@ class GeminiAutoTradeCoordinator(
         if (scan.marketSummary.isNotBlank()) {
             appendLine("Ringkasan scan: ${scan.marketSummary}")
         }
-        val candidates: List<AgentMarketScanCandidate> = scan.topCandidates.take(8)
+        val candidates: List<MarketScanCandidate> = scan.topCandidates.take(8)
         if (candidates.isNotEmpty()) {
             candidates.forEach { c ->
                 val spread = computeOrderBookSpreadPct(c.symbol, source.name)

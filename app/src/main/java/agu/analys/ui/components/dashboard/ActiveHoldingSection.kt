@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,22 +67,23 @@ fun ActiveHoldingSection(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(TvSurfaceVariant.copy(alpha = 0.45f))
-            .padding(vertical = 2.dp)
+            .background(TvBackground)
+            .padding(top = 2.dp, bottom = 6.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 2.dp),
+                .padding(start = 16.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable { isExpanded = !isExpanded }
-                    .padding(vertical = 2.dp)
+                    .padding(horizontal = 4.dp, vertical = 6.dp)
             ) {
                 Box(
                     modifier = Modifier
@@ -89,25 +91,24 @@ fun ActiveHoldingSection(
                         .clip(CircleShape)
                         .background(TvCyan)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "HOLDING AKTIF (${items.size})",
                     color = TvTextSecondary,
-                    fontSize = 10.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.7.sp
+                    letterSpacing = 0.8.sp
                 )
             }
 
             IconButton(
-                onClick = { isExpanded = !isExpanded },
-                modifier = Modifier.size(22.dp)
+                onClick = { isExpanded = !isExpanded }
             ) {
                 Icon(
                     imageVector = if (isExpanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                     contentDescription = if (isExpanded) "Sembunyikan Holding" else "Tampilkan Holding",
                     tint = TvTextSecondary,
-                    modifier = Modifier.size(16.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -118,8 +119,8 @@ fun ActiveHoldingSection(
             exit = shrinkVertically() + fadeOut()
         ) {
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 items(items, key = { "active_holding_${it.pair.symbol}" }) { item ->
@@ -177,11 +178,11 @@ fun ActiveHoldingCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(14.dp),
         color = TvCardBackground,
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, TvBorder),
         modifier = Modifier
-            .widthIn(min = 164.dp, max = 192.dp)
+            .widthIn(min = 176.dp, max = 208.dp)
             .wrapContentHeight()
             .clickable(onClick = onClick)
             .testTag("holding_card_${item.pair.symbol}")
@@ -189,10 +190,9 @@ fun ActiveHoldingCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 7.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
+                .padding(horizontal = 14.dp, vertical = 11.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            // Baris 1: Avatar + Symbol & Pill PnL%
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -202,13 +202,13 @@ fun ActiveHoldingCard(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                 ) {
-                    AssetAvatar(baseAsset = item.pair.baseAsset, size = 22.dp)
-                    Spacer(modifier = Modifier.width(6.dp))
+                    AssetAvatar(baseAsset = item.pair.baseAsset, size = 24.dp)
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                         text = item.pair.baseAsset.uppercase(),
                         color = TvTextPrimary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Black,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -216,21 +216,19 @@ fun ActiveHoldingCard(
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(accentColor.copy(alpha = 0.16f))
-                        .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(accentColor.copy(alpha = 0.14f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
                         text = "$pnlSign ${String.format(Locale.US, "%.2f", abs(pnlPct))}%",
                         color = accentColor,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MonoNumberStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                         maxLines = 1
                     )
                 }
             }
 
-            // Baris 2: Harga Live + TSL badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -239,8 +237,7 @@ fun ActiveHoldingCard(
                 Text(
                     text = if (currentPrice > 0.0) PriceFormatter.formatPrice(currentPrice, quoteAsset = item.pair.quoteAsset) else "...",
                     color = TvTextPrimary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MonoNumberStyle.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -248,8 +245,7 @@ fun ActiveHoldingCard(
                 Text(
                     text = "TSL ${String.format(Locale.US, "%.0f", trailingPercent)}%",
                     color = TvTextSecondary,
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Medium,
+                    style = MonoNumberStyle.copy(fontSize = 10.sp, fontWeight = FontWeight.Medium),
                     maxLines = 1
                 )
             }

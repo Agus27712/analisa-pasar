@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
@@ -90,15 +91,12 @@ fun DetailTopBar(
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(
-            onClick = onNavigateToDashboard,
-            modifier = Modifier.size(40.dp)
-        ) {
+        IconButton(onClick = onNavigateToDashboard) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                 contentDescription = "Kembali",
                 tint = TvTextPrimary,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
 
@@ -171,32 +169,29 @@ fun DetailTopBar(
             }
         }
 
-        // Widget Waktu dengan Dot LED Merah/Hijau yang Kaku (tanpa pulse) di sebelah kiri
+        // Widget Waktu dengan Dot LED Merah/Hijau yang Kaku
         val isLight = LocalAppColors.current == LightAppColors
         val ledColor = if (isConnected) TvGreen else (if (isLight) Color(0xFFD32F2F) else Color(0xFFFF3B30))
         val displayTime = if (isConnected) currentTimeString else (lastDisconnectTime ?: currentTimeString)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .background(TvSurface, RoundedCornerShape(8.dp))
-                .border(0.8.dp, if (isConnected) TvBorder else (if (isLight) Color(0xFFFFCDD2) else Color(0xFF4A1A1A)), RoundedCornerShape(8.dp))
-                .padding(horizontal = 8.dp, vertical = 5.dp)
+                .background(TvSurface, RoundedCornerShape(10.dp))
+                .border(0.8.dp, if (isConnected) TvBorder else (if (isLight) Color(0xFFFFCDD2) else Color(0xFF4A1A1A)), RoundedCornerShape(10.dp))
+                .padding(horizontal = 9.dp, vertical = 6.dp)
         ) {
-            // Dot LED Merah/Hijau agak besar di sebelah kiri
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.size(11.dp)
+                modifier = Modifier.size(10.dp)
             ) {
-                // Ring luar statis
                 Box(
                     modifier = Modifier
-                        .size(11.dp)
+                        .size(10.dp)
                         .background(ledColor.copy(alpha = 0.28f), CircleShape)
                 )
-                // Inti lampu LED solid kaku
                 Box(
                     modifier = Modifier
-                        .size(8.5.dp)
+                        .size(7.dp)
                         .background(ledColor, CircleShape)
                 )
             }
@@ -205,30 +200,33 @@ fun DetailTopBar(
             Text(
                 text = displayTime,
                 color = if (isConnected) TvTextPrimary else (if (isLight) Color(0xFFC62828) else Color(0xFFFF6B6B)),
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = 0.5.sp
+                style = MonoNumberStyle.copy(
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.4.sp
+                )
             )
         }
 
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(4.dp))
 
-        Box(
+        androidx.compose.material3.Surface(
+            onClick = onOpenLogcat,
+            shape = RoundedCornerShape(10.dp),
+            color = TvSurface,
+            border = androidx.compose.foundation.BorderStroke(0.8.dp, TvBorder),
             modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(TvSurface)
-                .border(0.8.dp, TvBorder, RoundedCornerShape(8.dp))
-                .clickable(onClick = onOpenLogcat),
-            contentAlignment = Alignment.Center
+                .minimumInteractiveComponentSize()
+                .size(36.dp)
         ) {
-            Icon(
-                imageVector = Icons.Default.Terminal,
-                contentDescription = "Buka Logcat & Diagnostik Lengkap",
-                tint = TvGreen,
-                modifier = Modifier.size(16.dp)
-            )
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Default.Terminal,
+                    contentDescription = "Buka Logcat & Diagnostik Lengkap",
+                    tint = TvGreen,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
         }
     }
 }

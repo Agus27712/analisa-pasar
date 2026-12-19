@@ -6314,3 +6314,65 @@ Logic + App Check**.
 
 - Pengambilan keputusan oleh Gemini + filter R:R Taker bertujuan menegakkan disiplin eksekusi dan biaya — **bukan** jaminan profit, winrate positif, ataupun bebas kerugian di kondisi pasar nyata.
 
+---
+
+## 102. Pengembalian ke Gemini API Key langsung & penghapusan ketergantungan `google-services.json` (2026-12-10)
+
+Atas keputusan owner: Firebase AI Logic + App Check mengalami kegagalan koneksi berulang saat
+runtime dan memicu kegagalan build GitHub Actions (`:app:processReleaseGoogleServices` —
+`File google-services.json is missing` pada run `48323890401`, commit `45c110e`). Jalur AI
+dikembalikan ke **Gemini REST API langsung dengan API Key** (tanpa Firebase App Check).
+
+### 102.1 Perubahan
+
+- **Klien & UI API Key (oleh owner):** `FirebaseGeminiClient.kt` memakai OkHttp ke
+  `https://generativelanguage.googleapis.com/v1beta/models` dengan header `x-goog-api-key`
+  (dari input Pengaturan `AppPreferences.geminiApiKey` atau fallback `BuildConfig.GEMINI_API_KEY`)
+  serta rantai failover `gemini-4-hydrogen` -> `gemini-3.8-flash` -> `gemini-3.6-flash` ->
+  `gemini-3.5-flash-lite`. `AiAssistantSettings.kt`, `SettingsCategoryDetailContent.kt`,
+  `GeminiAiService.kt`, dan `NewsAiScreenerService.kt` diselaraskan ke input API Key.
+- **Pembersihan sisa Firebase & pemulihan build GitHub Actions:**
+  - `app/build.gradle.kts`: menonaktifkan (komentar) plugin `google-services` serta dependensi
+    `firebase-bom`, `firebase-ai`, `firebase-appcheck-recaptcha`, dan `firebase-appcheck-debug`.
+  - `.github/workflows/release.yml` & `gradle.properties`: menghapus langkah
+    `Restore google-services.json` (`GOOGLE_SERVICES_JSON_BASE64`) dan properti tidak valid
+    `googleServices.missing.passthrough=true` sehingga `release.yml`, `bridge-smoke.yml`, dan
+    `unit-tests-manual.yml` tidak lagi membutuhkan `google-services.json`.
+  - `MainActivity.kt`, `FirebaseAppCheckInitializer.kt` (dihapus), `firebase_applet_config.xml`
+    (dihapus): menghapus pemanggilan `configureAppCheck` di `onCreate`.
+  - `GeminiAutoTradeCoordinator.kt`, `AiNewsViewModel.kt`, `GeminiAiService.kt`, `strings.xml`:
+    meneruskan `prefs.geminiApiKey` langsung tanpa membangun instance `AppPreferences` baru di
+    jalur loop dan memperbarui label/pesan dari Firebase AI Logic ke Gemini API.
+
+---
+
+## 103. Penghapusan Agent Bridge V2 & OMP, refaktor UI Dark Minimalis (Dashboard/Detail/Settings), dan kenaikan versi 3.9.8 (2026-12-19)
+
+Atas instruksi owner: seluruh fitur Agent Bridge V2 & OMP dihapus total dari aplikasi, antarmuka
+Dashboard, Detail, dan Settings direfaktorisasi menjadi desain **Dark Minimalis** yang lebih lega,
+sakelar utama notifikasi dipindahkan ke sub-halaman notifikasi, dan versi aplikasi dinaikkan ke
+**`3.9.8`** (`versionCode 96`).
+
+### 103.1 Penghapusan Agent Bridge V2 & OMP + Ekstraksi Pemindai Pasar Internal
+
+| Bagian | Rincian |
+|---|---|
+| Paket pemindai internal (`engine/scan/*`) | Mengekstrak logika pemindaian pasar yang tetap dibutuhkan `GeminiAutoTradeCoordinator` dan `TradingViewModel` dari bekas modul bridge ke `MarketScanModels.kt`, `EngineAnalysisMapper.kt`, `MarketPairScanner.kt`, dan `MarketScanProvider.kt` (menjaga isolasi bursa `TOKOCRYPTO`/`INDODAX`, tanpa `BIDR`, serta kepatuhan `TokocryptoRateGate`/`IndodaxRateGate`). |
+| Dekopling pemanggil (`GeminiAutoTradeCoordinator`, `TradingViewModel*`, `TradingForegroundService`, `AppPreferences`) | Menghapus seluruh pengiriman event/snapshot ke bridge, `isAgentOutputEnabled`, `agentBridgeToken`, serta penandaan `PILIHAN AGEN` di Dashboard (`FocusCoinCard`, `WatchlistCoinCard`). |
+| Berkas & dependensi yang dihapus | Menghapus 14 berkas sumber di `agu/analys/bridge/` (mempertahankan `TradingViewBridge.kt` untuk grafik WebView TradingView), 9 berkas uji di `test/java/agu/analys/bridge/`, `.github/workflows/bridge-smoke.yml`, `tools/oh-my-pi-extension/`, `tools/bridge-smoke/`, `tools/omp-tv-adapter/`, aset OMP (`omp-assets`), dependensi Ktor server di `libs.versions.toml` & `app/build.gradle.kts`, serta aturan ProGuard bridge/Netty. |
+| Versi aplikasi (`app/build.gradle.kts`) | Dinaikkan menjadi `versionName = "3.9.8"` dan `versionCode = 96`. |
+
+### 103.2 Refaktor Antarmuka Dark Minimalis
+
+- **Tipografi & Tema (`res/font/*`, `ui/theme/Type.kt`, `Color.kt`):** Menambahkan font lokal `Plus Jakarta Sans` dan `JetBrains Mono` (`MonoNumberStyle` dengan `tnum`) serta menyempurnakan palet `ThemeStyle.DARK_NAVY` ("Dark Minimalis (Default)") dengan latar `#090D14`, permukaan `#0F151F`, kartu `#121822`, border `#1F2937`, dan aksen `#22D3EE` (`TvCyan`).
+- **Dashboard (`DashboardScreen.kt` & `ui/components/dashboard/*`):** Header squircle minimalis, pemangkasan chevron pasif dan badge agen, ruang napas lebih lega (`16.dp`), serta target sentuh minimal `48.dp`.
+- **Detail (`DetailChartScreen.kt` & `ui/components/detail/*`):** Menampilkan **Hero Candlestick Chart di bagian atas secara default** (`chartVisible = true`), diikuti strip **4 tab analisis** (`Ringkasan`, `Eksekusi`, `Teknikal`, `Riwayat`), ringkasan level kunci Entry/TP1/SL berangka monospasi pada tab `Ringkasan`, dan bar aksi bawah (`Portofolio` / `Buka Bursa`) yang menempel di bawah layar sambil mempertahankan penuh invarian `DetailPairSourceTest`.
+- **Settings (`SettingsScreen.kt`, `SettingsCategoryDetailContent.kt`, `SettingsPreferenceWidgets.kt`):** Header Bento 2 kolom (`MODE EKSEKUSI` dan `BURSA & STRATEGI`), ikon squircle 40dp, lencana status opsional pada baris, penghapusan sakelar/menu Agent Bridge & Termux OMP, serta **pemindahan sakelar utama `Notifikasi Trading & Sinyal` ke dalam sub-halaman `SettingsCategory.NOTIFICATIONS`** (tidak lagi tampil di daftar luar Pengaturan). Invarian `ModeSliderFrameSourceTest` dan gerbang `NotificationGate` tetap terjaga.
+
+### 103.3 Bukti Uji & Kompilasi
+
+- **Kompilasi Android (`compile_applet`):** **BUILD SUCCESSFUL** setelah seluruh refaktor dan penghapusan dependensi Ktor/OMP.
+- **Unit Test (`./gradlew :app:testDebugUnitTest`):** diukur langsung dari XML (`app/build/test-results/testDebugUnitTest/*.xml`): **135 kelas · 921 uji total · 913 lulus · 3 gagal · 5 dilewati**. Seluruh 3 kegagalan berasal dari `IntradayReplayWindowAccountingTest` (pre-existing §101.3 karena merujuk dataset lama `data/tokocrypto_v7`). Seluruh uji penjaga UI, navigasi, notifikasi, scalping, swing, dan `MarketPairScannerTest` lulus hijau.
+- **Pemeriksaan Markdown (`python3 tools/check_md_text.py`):** diverifikasi bebas BOM, CRLF, UTF-8 rusak, dan aksara CJK.
+
+

@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,16 +33,20 @@ fun AppBottomNavigationBar(
     onSelectTab: (NavTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        androidx.compose.material3.HorizontalDivider(
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(TvSurface)
+            .navigationBarsPadding()
+    ) {
+        HorizontalDivider(
             color = TvBorder,
             thickness = 1.dp
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(TvSurface)
-                .padding(vertical = 8.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -80,25 +85,37 @@ private fun NavItem(
     isSelected: Boolean,
     onClick: () -> Unit
 ) {
+    val activeColor = TvCyan
     Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(12.dp))
             .clickable { onClick() }
             .padding(horizontal = 14.dp, vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (isSelected) TvGreen else TvTextSecondary,
-            modifier = Modifier.size(22.dp)
-        )
-        Spacer(Modifier.height(3.dp))
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent)
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (isSelected) activeColor else TvTextSecondary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        Spacer(Modifier.height(2.dp))
         Text(
             text = label,
-            color = if (isSelected) TvGreen else TvTextSecondary,
+            color = if (isSelected) activeColor else TvTextSecondary,
             fontSize = 11.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
         )
     }
 }
+

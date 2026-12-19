@@ -28,26 +28,27 @@ fun DetailBottomActions(
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         OutlinedButton(
             onClick = onOpenPortfolio,
-            modifier = Modifier.weight(1f).height(42.dp),
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.outlinedButtonColors(contentColor = TvBlue),
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = TvTextPrimary),
             border = BorderStroke(1.dp, TvBorder)
         ) {
-            Icon(Icons.Default.AccountBalanceWallet, null, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Portofolio", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Icon(Icons.Default.AccountBalanceWallet, null, tint = TvCyan, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Portofolio", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
         }
         Button(
             onClick = onOpenExchange,
-            modifier = Modifier.weight(1f).height(42.dp),
-            shape = RoundedCornerShape(10.dp),
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = TvBlue)
         ) {
-            Text("Buka ${marketDataSource.label}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Text("Buka ${marketDataSource.label}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
         }
     }
 }
+

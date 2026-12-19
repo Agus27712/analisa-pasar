@@ -2,7 +2,7 @@
     <string name="app_name">TradingView AI</string>
     <string name="settings_fee_header">BIAYA TRADING (TAKER MARKET &amp; NET R:R)</string>
     <string name="settings_fee_reset_sweep">Audit &amp; Reset Standar</string>
-    <string name="gemini_ai_title">FIREBASE AI LOGIC (GEMINI)</string>
+    <string name="gemini_ai_title">GEMINI API (GOOGLE AI STUDIO)</string>
     <string name="gemini_auto_title">GEMINI AUTO-TRADE (PAPER &amp; REAL)</string>
     <string name="gemini_auto_eval_now">Evaluasi Sekarang</string>
     <string name="gemini_auto_sweep_now">Sweep Feed &amp; Fee</string>

@@ -1,5 +1,6 @@
 package agu.analys.ui.components.settings
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -11,9 +12,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import agu.analys.ui.theme.*
@@ -34,13 +37,13 @@ enum class SettingsCategory(
         title = "Pair Watchlist & Koin",
         subtitle = "Kustomisasi daftar pantau, cari koin, preset Top 10, Scalping & AI",
         icon = Icons.Default.FormatListBulleted,
-        accentColor = Color(0xFF00BCD4)
+        accentColor = Color(0xFF22D3EE)
     ),
     APPEARANCE(
         title = "Tampilan, Tema & Animasi",
-        subtitle = "Palet tema (AMOLED/Dark/Light), warna aksen, candle & kecepatan animasi",
+        subtitle = "Palet tema, warna aksen, candle & kecepatan animasi",
         icon = Icons.Default.Palette,
-        accentColor = Color(0xFFFF9800)
+        accentColor = Color(0xFFF59E0B)
     ),
     SECURITY(
         title = "Keamanan & Kredensial API",
@@ -50,19 +53,19 @@ enum class SettingsCategory(
     ),
     AI_ASSISTANT(
         title = "Firebase AI Logic & Auto-Trade",
-        subtitle = "Konfigurasi Gemini Auto-Trade (Paper/Real) & ThinkingLevel.MEDIUM",
+        subtitle = "Konfigurasi Gemini Auto-Trade (Paper/Real) & analisis otomatis",
         icon = Icons.Default.SmartToy,
-        accentColor = Color(0xFF9C27B0)
+        accentColor = Color(0xFFA855F7)
     ),
     NOTIFICATIONS(
-        title = "Kategori Notifikasi Sistem",
-        subtitle = "Konfigurasi suara, getaran, lencana, & prioritas saluran sistem",
+        title = "Notifikasi & Saluran Peringatan",
+        subtitle = "Sakelar utama notifikasi, target harga, sinyal buy, trailing & exit darurat",
         icon = Icons.Default.Notifications,
         accentColor = Color(0xFFFF7043)
     ),
     SYSTEM(
         title = "Sistem, Logcat & Pemeliharaan",
-        subtitle = "Logcat diagnostik, pembersihan cache & update rilis GitHub",
+        subtitle = "Logcat diagnostik, pembersihan cache & pembaruan rilis",
         icon = Icons.Default.Settings,
         accentColor = Color(0xFF10B981)
     )
@@ -82,15 +85,16 @@ fun AndroidSettingsGroup(
         Text(
             text = title,
             color = TvTextSecondary,
-            fontSize = 11.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+            letterSpacing = 0.8.sp,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
         )
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+            border = BorderStroke(1.dp, TvBorder)
         ) {
             Column(content = content)
         }
@@ -104,48 +108,74 @@ fun AndroidPreferenceItem(
     iconBackground: Color,
     title: String,
     subtitle: String,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    badge: String? = null,
+    badgeColor: Color = TvCyan,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .minimumInteractiveComponentSize()
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .background(iconBackground, RoundedCornerShape(8.dp)),
+                .size(40.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(iconBackground),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(19.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 color = TvTextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(1.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 color = TvTextSecondary,
-                fontSize = 11.sp,
-                lineHeight = 14.sp
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
+        if (!badge.isNullOrBlank()) {
+            Spacer(Modifier.width(8.dp))
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = badgeColor.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.35f))
+            ) {
+                Text(
+                    text = badge,
+                    color = badgeColor,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                )
+            }
+        }
+        Spacer(Modifier.width(6.dp))
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = TvTextSecondary,
+            tint = TvTextSecondary.copy(alpha = 0.75f),
             modifier = Modifier.size(20.dp)
         )
     }
@@ -159,44 +189,52 @@ fun AndroidPreferenceSwitchItem(
     title: String,
     subtitle: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .minimumInteractiveComponentSize()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .background(iconBackground, RoundedCornerShape(8.dp)),
+                .size(40.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(iconBackground),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(19.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(Modifier.width(14.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 color = TvTextPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
-            Spacer(Modifier.height(1.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 color = TvTextSecondary,
-                fontSize = 11.sp,
-                lineHeight = 14.sp
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
         }
+        Spacer(Modifier.width(10.dp))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,

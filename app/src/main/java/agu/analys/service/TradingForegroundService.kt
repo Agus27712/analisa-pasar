@@ -51,23 +51,14 @@ class TradingForegroundService : Service() {
      * nilainya dibaca ulang tiap tick supaya perubahan di Pengaturan langsung terpakai.
      */
     private val appPrefs by lazy { AppPreferences(applicationContext) }
-    private var agentServer: agu.analys.bridge.AgentHttpServer? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
-    super.onCreate()
-    ensureActiveScope()
-    createNotificationChannel()
-    startHoldingsMonitor()
-
-    // Start-only: kalau user sudah nyalakan Agent Bridge di Settings,
-    // pastikan server hidup saat FG service (monitor posisi) dibuat.
-    // Stop hanya dari SettingsScreen (sakelar OFF) — jangan di onDestroy.
-    agentServer = agu.analys.bridge.AgentHttpServer.getInstance(this)
-    if (agu.analys.bridge.AgentOutputBridge.getInstance(this).isEnabled()) {
-        agentServer?.start()
-    }
+        super.onCreate()
+        ensureActiveScope()
+        createNotificationChannel()
+        startHoldingsMonitor()
     }
 
     private var lastUpdateTime = 0L
@@ -98,16 +89,11 @@ class TradingForegroundService : Service() {
         return START_STICKY
     }
 
-   override fun onDestroy() {
-    super.onDestroy()
-    // Agent Bridge V2 TIDAK ikut dimatikan di sini.
-    // Sebelumnya: setiap buka pair → setSelectedSymbol → updateForegroundServiceState
-    // → stopService (bila !hasActive) → onDestroy → agentServer.stop()
-    // → WS /ws/signals putus (websocat: incoming None).
-    // Lifecycle bridge hanya milik sakelar Settings (prefs.isAgentOutputEnabled).
-    monitorJob?.cancel()
-    serviceJob.cancel()
-}
+    override fun onDestroy() {
+        super.onDestroy()
+        monitorJob?.cancel()
+        serviceJob.cancel()
+    }
 
     private fun ensureActiveScope() {
         if (!serviceJob.isActive) {

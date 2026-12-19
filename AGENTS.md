@@ -2,27 +2,14 @@
 
 Aplikasi Android Kotlin 100% (Jetpack Compose M3) untuk analisis & **scalp mode** kripto di **Tokocrypto** dan **Indodax**. Modul tunggal `:app`, package `agu.analys`, MVVM + Coordinator (`TradingViewModel` + MarketData/Position/Simulation/RealTradeCoordinator).
 
-**Versi aplikasi saat ini:** **3.9.5** (`versionCode 94`) — `app/build.gradle.kts`. Rilis 3.9.5
-(2026-11-04, run `Release APK` `41797159218` sukses, `v3.9.5` ter-publish dari `62ec1ca`) memuat
-perbaikan **permintaan start saat server masih berhenti** (`start()` tidak lagi dibuang; `stop()`
-saat `Stopping` = no-op) dan seluruh perbaikan force close — lihat `workplan2.md` §91.5,
-`docs/laporan_temuan_bugs_agent_bridge.md`. Rilis 3.9.4
-(2026-11-04) memperbaiki **force close saat sakelar Agent Bridge V2 dinyalakan** (Ktor 2.3.9 +
-kotlinx-coroutines 1.10.2 → `NoSuchMethodError`; kini Ktor **3.3.3**) dan membersihkan sisa
-higiene commit `dba9f39`. Rilis 3.9.3
-(2026-11-04) berisi paket slider INTRADAY (G) + SWING (18 knob), UI kartu mode gabungan, perbaikan
-notifikasi H1–H4, dan **Agent Bridge V2** (Ktor **CIO**, bukan Netty — lihat `workplan2.md` §91.4).
-Rilis sebelumnya 3.9.2 (2026-10-18) berisi batch 6j–6n: seluruh temuan audit koneksi
-Tokocrypto/Indodax **K1–K15** (daftar pair resmi, WebSocket Indodax hidup, reconnect berjitter,
-status live per bursa, lingkup ticker watchlist, gate watchlist & dashboard). Tag rilis
-dibuat **manual** lewat Actions → `Release APK` (`workflow_dispatch`), tidak otomatis saat push.
-
-**Belum dirilis (pohon kerja, 2026-11-12):** port fitur *engine analysis* dari repo saudara
-`Agus27712/agentfeed` (commit `51f9c39`) — rute baca publik
-`GET /api/v1/engine/analysis?symbol=` (alias `/api/v1/market/analysis`) yang mengembalikan
-analisis tiga engine (scalping/intraday/swing) + indikator teknikal, plus tool OMP
-`get_engine_analysis`. Angka keluar apa adanya dari engine; **bukan** sinyal atau edge baru.
-Rincian + bukti: `workplan2.md` §96. Versi **belum** dinaikkan (rilis manual atas permintaan owner).
+**Versi aplikasi saat ini:** **3.9.8** (`versionCode 96`) — `app/build.gradle.kts`. Pembaruan 3.9.8
+(2026-12-19) menghapus seluruh fitur **Agent Bridge V2 & OMP** (server Ktor HTTP/WS/SSE,
+ekstensi OMP, installer Termux), mengekstrak pemindai pasar internal ke `agu.analys.engine.scan`,
+merefaktor antarmuka **Dashboard**, **Detail** (grafik hero di atas + 4 tab analisis), dan
+**Settings** (tema Dark Minimalis dengan header Bento + sakelar notifikasi dipindahkan ke
+sub-halaman Kategori Notifikasi) menggunakan tipografi `Plus Jakarta Sans` & `JetBrains Mono`.
+Rincian & bukti uji: `workplan2.md` §103. Tag rilis tetap dibuat **manual** lewat Actions →
+`Release APK` (`workflow_dispatch`), tidak otomatis saat push.
 
 ---
 
@@ -202,8 +189,7 @@ Angka dan alasan lengkap: `workplan2.md` §78.
 - Scope scalping: `./gradlew :app:testDebugUnitTest --tests "agu.analys.engine.scalping.*"`.
 - Build: `./gradlew :app:assembleDebug` / `assembleRelease`.
 - **Mesin Termux tanpa JDK/Android SDK tidak boleh menjalankan `./gradlew`.** Verifikasi lewat
-  GitHub Actions: `Release APK` (bukti build rilis + R8) dan `Unit Tests (Manual)` dengan
-  `scope=custom`, `custom_filter=agu.analys.bridge.*` untuk perubahan Agent Bridge.
+  GitHub Actions: `Release APK` (bukti build rilis + R8) dan `Unit Tests (Manual)`.
 - Uji parity replay engine existing: `python3 tools/test_scalp_replay_parity.py`.
 - Alat riset Spec v2 (`tools/spot_*.py`), dataset `data/tokocrypto_spot/`, dan hasilnya **sudah
   dihapus 2026-10-21**; jangan dibuat ulang dan jangan dipakai untuk riset baru.

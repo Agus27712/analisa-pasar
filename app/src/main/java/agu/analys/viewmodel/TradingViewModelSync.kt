@@ -536,7 +536,6 @@ fun TradingViewModel.syncRealBalancesToPositionStore(
         }
     }
     refreshSpotPosition()
-    agu.analys.bridge.AgentTradingCommandHandler.publishPortfolioSnapshot(getApplication<android.app.Application>())
 }
 
 fun TradingViewModel.updateForegroundServiceState() {
@@ -656,36 +655,6 @@ fun TradingViewModel.initSubscriptionsAndPolling() {
             )
         }
 
-        // Feed live WebSocket (/ws/signals): semua transisi (termasuk HOLD, perubahan stage,
-        // dan perubahan skor) tetap dipancarkan melalui AgentLiveSignalPusher.
-        val liveEntry = SignalSymbolAttribution.entryPrice(
-            signalEntryPrice = transition.signal.entryPrice,
-            tickPrice = marketDataCoordinator.dashboardTicks.value[transition.symbol]?.price
-                ?: marketDataCoordinator.currentTick.value?.price
-        )
-        if (!transition.signal.isOfflineMode && (liveEntry > 0.0 || transition.signal.entryPrice > 0.0)) {
-            emitAgentSignalIfEnabled(
-                symbol = transition.symbol,
-                action = transition.signal.action.name,
-                mode = transition.mode.name,
-                confidence = transition.signal.confidence,
-                entryPrice = liveEntry,
-                tp1 = transition.signal.targetPrice1,
-                tp2 = transition.signal.targetPrice2,
-                stopLoss = transition.signal.stopLoss,
-                reasoning = transition.signal.reasoning.joinToString(" • "),
-                orderbookPressure = transition.signal.scalpingScoreCategory.ifBlank { null },
-                mtf = transition.signal.mtf,
-                scalpingSetup = transition.signal.scalpingSetup,
-                scalpingRegime = transition.signal.scalpingRegime,
-                scalpingStage = transition.signal.scalpingStage.name,
-                scalpingScore = transition.signal.scalpingScore.takeIf {
-                    transition.mode == agu.analys.config.StrategyMode.SCALPING || it > 0
-                },
-                lifecycleState = transition.newState.name
-            )
-        }
-
         // P2 — Auto-buy PAPER (simulasi). Tidak pernah memicu order uang riil.
         // Hanya saat transisi baru siap/di-trigger agar tidak membuka posisi berulang.
         if (transition.isNewReady || transition.isNewDetected) {
@@ -720,9 +689,6 @@ fun TradingViewModel.initSubscriptionsAndPolling() {
         marketDataCoordinator.dashboardTicks.collect { ticks ->
             if (ticks.isNotEmpty()) {
                 marketViewModel.updateDashboardTicks(ticks)
-                agu.analys.bridge.AgentOutputBridge
-                    .getInstance(getApplication())
-                    .onLiveDashboardTicks(prefs.marketDataSource.name, ticks)
             }
             delay(500L) // batasi maks 2x/detik; nilai terbaru tetap terkirim (StateFlow conflated)
         }
@@ -867,87 +833,6 @@ fun TradingViewModel.listenToEngineSignals() {
                     scalpingScoreCategory = signal.scalpingScoreCategory, scalpingRegime = signal.scalpingRegime
                 )
             }
-
-            // 2. Feed WebSocket live (/ws/signals): pancarkan semua pembaruan (HOLD, stage, skor,
-            //    BUY/SELL) secara event-driven melalui AgentLiveSignalPusher (instan saat transisi,
-            //    debounce 1,5 detik saat tick halus).
-            if (!signal.isOfflineMode && (resolvedPrice > 0.0 || signal.entryPrice > 0.0)) {
-                val activeMode = strategyMode.value
-                emitAgentSignalIfEnabled(
-                    symbol = journalSymbol,
-                    action = signal.action.name,
-                    mode = activeMode.name,
-                    confidence = signal.confidence,
-                    entryPrice = resolvedPrice,
-                    tp1 = signal.targetPrice1,
-                    tp2 = signal.targetPrice2,
-                    stopLoss = signal.stopLoss,
-                    reasoning = signal.reasoning.joinToString(" • "),
-                    orderbookPressure = signal.scalpingScoreCategory.ifBlank { null },
-                    mtf = signal.mtf,
-                    scalpingSetup = signal.scalpingSetup,
-                    scalpingRegime = signal.scalpingRegime,
-                    scalpingStage = signal.scalpingStage.name,
-                    scalpingScore = signal.scalpingScore.takeIf {
-                        activeMode == agu.analys.config.StrategyMode.SCALPING || it > 0
-                    },
-                    lifecycleState = signal.lifecycleState.name
-                )
-            }
         }
     }
-}
-
-fun TradingViewModel.emitAgentSignalIfEnabled(
-    symbol: String,
-    action: String,
-    mode: String,
-    confidence: Int,
-    entryPrice: Double,
-    tp1: Double,
-    tp2: Double,
-    stopLoss: Double,
-    reasoning: String,
-    orderbookPressure: String? = null,
-    mtf: agu.analys.model.ScalpingMtfSnapshot? = null,
-    scalpingSetup: String? = null,
-    scalpingRegime: String? = null,
-    scalpingStage: String? = null,
-    scalpingScore: Int? = null,
-    lifecycleState: String = ""
-) {
-    val bridge = agu.analys.bridge.AgentOutputBridge.getInstance(getApplication())
-    if (!bridge.isEnabled()) return
-    val currentEx = prefs.marketDataSource.name
-    val quote = if (symbol.uppercase().endsWith("USDT")) "USDT" else "IDR"
-    val feeRate = agu.analys.config.FeeSchedule.buyRate(currentEx, quote)
-    val netPrice = entryPrice * (1.0 + feeRate)
-    val out = agu.analys.bridge.AgentSignalOutput(
-        ts = System.currentTimeMillis(),
-        exchange = currentEx.lowercase(),
-        symbol = symbol,
-        quote = quote,
-        mode = mode,
-        action = action,
-        confidence = confidence.toFloat(),
-        price = entryPrice,
-        tp1 = if (tp1 > 0) tp1 else null,
-        tp2 = if (tp2 > 0) tp2 else null,
-        sl = if (stopLoss > 0) stopLoss else null,
-        reason = reasoning,
-        technical = agu.analys.bridge.AgentSignalBreakdown.build(
-            orderbookPressure = orderbookPressure,
-            mtf = mtf,
-            scalpingSetup = scalpingSetup,
-            scalpingRegime = scalpingRegime,
-            scalpingStage = scalpingStage,
-            scalpingScore = scalpingScore
-        ),
-        feeTruth = agu.analys.bridge.FeeTruthInfo(
-            feeRate = feeRate,
-            netPrice = netPrice,
-            exchange = currentEx.lowercase()
-        )
-    )
-    bridge.emitLiveSignal(out, lifecycleState = lifecycleState)
 }

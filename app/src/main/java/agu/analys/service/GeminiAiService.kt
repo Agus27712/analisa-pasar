@@ -117,8 +117,8 @@ Susun jawaban dalam format Markdown berikut:
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
-            Timber.e(e, "Firebase Gemini chart summary gagal")
-            return@withContext buildFallback(tick, indicators, signal, headlineBlock, e.localizedMessage ?: "Firebase AI tidak merespons")
+            Timber.e(e, "Gemini chart summary gagal")
+            return@withContext buildFallback(tick, indicators, signal, headlineBlock, e.localizedMessage ?: "Gemini API tidak merespons")
         }
 
         buildFallback(tick, indicators, signal, headlineBlock, "Respons Gemini kosong")
@@ -183,9 +183,9 @@ Susun jawaban dalam format Markdown berikut:
         )
 
         val noteText = if (errorReason != null) {
-            "(Catatan: Firebase AI Logic gagal merespons: $errorReason. Menampilkan ringkasan lokal sementara)."
+            "(Catatan: Gemini API gagal merespons: $errorReason. Menampilkan ringkasan lokal sementara)."
         } else {
-            "(Catatan: Ringkasan lokal ditampilkan sementara layanan Firebase AI sedang memulihkan koneksi)."
+            "(Catatan: Ringkasan lokal ditampilkan sementara layanan Gemini API sedang memulihkan koneksi)."
         }
 
         return """
@@ -224,12 +224,12 @@ $noteText
         prompt: String
     ): String = withContext(Dispatchers.IO) {
         try {
-            FirebaseGeminiClient.generateText(prompt = prompt, temperature = 0.45f).text
+            FirebaseGeminiClient.generateText(prompt = prompt, temperature = 0.45f, apiKey = apiKey).text
         } catch (c: CancellationException) {
             throw c
         } catch (e: Exception) {
-            Timber.e(e, "Firebase Gemini generateSimpleText gagal")
-            "Gagal memproses Gemini via Firebase AI Logic: ${e.localizedMessage ?: "koneksi bermasalah"}."
+            Timber.e(e, "Gemini generateSimpleText gagal")
+            "Gagal memproses Gemini API: ${e.localizedMessage ?: "koneksi bermasalah"}."
         }
     }
 }

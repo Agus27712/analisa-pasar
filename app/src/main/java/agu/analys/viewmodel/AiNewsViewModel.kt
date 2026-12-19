@@ -134,7 +134,7 @@ class AiNewsViewModel(application: Application) : AndroidViewModel(application) 
             _geminiSummaryText.value = null
             try {
                 _geminiSummaryText.value = GeminiAiService.generateChartSummary24h(
-                    apiKey = geminiApiKey.orEmpty(),
+                    apiKey = geminiApiKey.orEmpty().ifBlank { prefs.geminiApiKey },
                     tick = tick,
                     indicators = indicators,
                     signal = signal
@@ -168,7 +168,10 @@ class AiNewsViewModel(application: Application) : AndroidViewModel(application) 
                     Tolong berikan rekomendasi ringkas (maksimal 3 kalimat) dengan gaya seorang trader ahli profesional: apakah aman beli sekarang, atau tunggu pullback. Tulis dalam bahasa Indonesia yang lugas dan tajam.
                 """.trimIndent()
 
-                val summary = GeminiAiService.generateSimpleText(prompt = prompt)
+                val summary = GeminiAiService.generateSimpleText(
+                    apiKey = prefs.geminiApiKey,
+                    prompt = prompt
+                )
                 _geminiSummaryText.value = summary
             } catch (c: kotlinx.coroutines.CancellationException) {
                 throw c

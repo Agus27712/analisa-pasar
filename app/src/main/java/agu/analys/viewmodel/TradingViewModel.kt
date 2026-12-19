@@ -261,8 +261,6 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
     val positionVersion: StateFlow<Long> = positionCoordinator.positionVersion
     val priceAlerts: StateFlow<List<PriceAlert>> = positionCoordinator.priceAlerts
     val mtfState: StateFlow<Map<String, Map<Timeframe, MtfStatus>>> = agu.analys.util.MtfCacheManager.mtfState
-    val agentSelectedPair: StateFlow<agu.analys.bridge.AgentPairSelection?> =
-        agu.analys.bridge.AgentMarketScanProvider.selection
 
     // Local settings states for quick engine integration
     private val _strategyMode = MutableStateFlow(prefs.strategyMode)
@@ -495,14 +493,6 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
 
     init {
         initSubscriptionsAndPolling()
-        agu.analys.bridge.AgentTradingCommandHandler.register(
-            real = realCoordinator,
-            sim = simCoordinator,
-            priceProvider = { symbol -> marketDataCoordinator.dashboardTicks.value[symbol]?.price }
-        )
-        viewModelScope.launch(Dispatchers.IO) {
-            agu.analys.bridge.AgentTradingCommandHandler.publishPortfolioSnapshot(application)
-        }
     }
 
     // ═════════════════════════════════════════════════════════════════════════
@@ -525,9 +515,6 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
         MtfCacheManager.updateExchange(source.name)
         watchlistViewModel.reloadForDataSource(source)
         if (previousSource != source) {
-            agu.analys.bridge.AgentOutputBridge
-                .getInstance(getApplication())
-                .onActiveExchangeChanged(source.name)
             geminiAutoTradeCoordinator.onExchangeChanged(source.name)
         }
 
@@ -600,7 +587,7 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
         }
         marketViewModel.resetDashboardPagination()
         refreshWorthCoinsFromMarket(resetPagination = true)
-        agu.analys.bridge.AgentOutputBridge.getInstance(getApplication()).onStrategyModeChanged()
+        agu.analys.engine.scan.MarketScanProvider.invalidateScanCache()
     }
 
     fun setScalpingMode(enabled: Boolean) {
@@ -984,7 +971,6 @@ class TradingViewModel(application: Application) : AndroidViewModel(application)
         geminiAutoTradeCoordinator.stop()
         marketViewModel.stopDashboardPolling()
         marketDataCoordinator.stopPolling()
-        agu.analys.bridge.AgentTradingCommandHandler.unregister()
         super.onCleared()
     }
 }
