@@ -320,25 +320,35 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                 ) {
                     // Status Header (2-Column seragam dengan frame SettingsFrameDefaults)
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val modeColor = if (isRealBuyMode) TvRed else TvGreen
                         Surface(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             shape = SettingsFrameDefaults.CardShape,
                             color = TvCardBackground,
-                            border = BorderStroke(SettingsFrameDefaults.CardBorderWidth, modeColor.copy(alpha = 0.45f))
+                            border = BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .padding(SettingsFrameDefaults.CardContentPadding),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
                                 Text(
                                     text = "MODE EKSEKUSI",
                                     color = TvTextSecondary,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.7.sp
+                                    letterSpacing = 0.7.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(Modifier.height(6.dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         modifier = Modifier
@@ -349,11 +359,12 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                                     Text(
                                         text = if (isRealBuyMode) "MODE REAL" else "SIMULASI",
                                         color = modeColor,
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.ExtraBold
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = if (isRealBuyMode) "Order langsung ${selectedSource.label}" else "Paper trade tanpa dana riil",
                                     color = TvTextSecondary,
@@ -365,29 +376,36 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                         }
 
                         Surface(
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
                             shape = SettingsFrameDefaults.CardShape,
                             color = TvCardBackground,
                             border = BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
                         ) {
-                            Column(modifier = Modifier.padding(14.dp)) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .padding(SettingsFrameDefaults.CardContentPadding),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
                                 Text(
                                     text = "BURSA & STRATEGI",
                                     color = TvTextSecondary,
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.7.sp
+                                    letterSpacing = 0.7.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(Modifier.height(6.dp))
                                 Text(
                                     text = "${selectedSource.label} · ${strategyMode.name}",
                                     color = TvAccent,
-                                    fontSize = 13.sp,
+                                    fontSize = 13.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(Modifier.height(4.dp))
                                 Text(
                                     text = "${watchlistPairs.size} Watchlist · v${agu.analys.BuildConfig.VERSION_NAME}",
                                     style = MonoNumberStyle.copy(

@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import agu.analys.config.MarketDataSource
@@ -105,19 +106,25 @@ fun DetailTopBar(
         Spacer(Modifier.width(10.dp))
 
         Column(
-            modifier = Modifier.weight(1f)
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 6.dp)
         ) {
+            val baseUpper = pair.baseAsset.uppercase()
+            val displayBase = if (baseUpper.length > 6) "${baseUpper.take(3)}..." else baseUpper
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = "${pair.baseAsset}/${pair.quoteAsset}",
+                    text = "$displayBase/${pair.quoteAsset.uppercase()}",
                     color = TvTextPrimary,
-                    fontSize = 16.sp,
+                    fontSize = 15.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     maxLines = 1,
-                    softWrap = false
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
                 if (strategyMode != null) {
                     val modeColor = when (strategyMode) {
@@ -127,9 +134,10 @@ fun DetailTopBar(
                     }
                     Box(
                         modifier = Modifier
+                            .wrapContentWidth()
                             .background(modeColor.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
                             .border(0.8.dp, modeColor.copy(alpha = 0.4f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = when (strategyMode) {
@@ -139,7 +147,9 @@ fun DetailTopBar(
                             },
                             color = modeColor,
                             fontSize = 8.5.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false
                         )
                     }
                 }
