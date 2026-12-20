@@ -73,9 +73,9 @@ fun ThemeAndVisualSettings(
         SectionHeader("MODE TAMPILAN UTAMA (LIGHT / DARK)")
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+            shape = SettingsFrameDefaults.CardShape,
+            colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+            border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
         ) {
             Row(
                 modifier = Modifier
@@ -174,9 +174,9 @@ fun ThemeAndVisualSettings(
         SectionHeader("PALET TEMA UTAMA (THEME STYLE)")
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+            shape = SettingsFrameDefaults.CardShape,
+            colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+            border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text(
@@ -264,9 +264,9 @@ fun ThemeAndVisualSettings(
         SectionHeader("WARNA AKSEN APLIKASI (ACCENT COLOR)")
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+            shape = SettingsFrameDefaults.CardShape,
+            colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+            border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text(
@@ -333,9 +333,9 @@ fun ThemeAndVisualSettings(
         SectionHeader("WARNA GRAFIK & CANDLESTICK (BULLISH / BEARISH)")
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+            shape = SettingsFrameDefaults.CardShape,
+            colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+            border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text(
@@ -411,9 +411,9 @@ fun ThemeAndVisualSettings(
         SectionHeader("ANIMASI HARGA & PERSENTASE (HEADER & KARTU)")
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+            shape = SettingsFrameDefaults.CardShape,
+            colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+            border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 // Live preview banner
@@ -528,9 +528,9 @@ fun ThemeAndVisualSettings(
         SectionHeader("KECEPATAN GERAK & FITUR MOTION (UI SPEED)")
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+            shape = SettingsFrameDefaults.CardShape,
+            colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+            border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Text(
@@ -672,9 +672,9 @@ fun ThemeAndVisualSettings(
         SectionHeader("PERFORMA & THROTTLING UI (VOLATILITY SHIELD)")
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+            shape = SettingsFrameDefaults.CardShape,
+            colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+            border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

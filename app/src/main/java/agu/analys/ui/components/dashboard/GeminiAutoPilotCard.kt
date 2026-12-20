@@ -48,7 +48,7 @@ fun GeminiAutoPilotCard(
     val hasBlocker = state.blockerReason != null
     val accent = when {
         hasBlocker -> TvRed
-        isEnabled -> TvCyan
+        isEnabled -> TvAccent
         else -> TvBorder
     }
 
@@ -56,9 +56,9 @@ fun GeminiAutoPilotCard(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = TvCardBackground,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.45f))
+        border = BorderStroke(0.8.dp, accent.copy(alpha = 0.45f))
     ) {
         Column(
             modifier = Modifier
@@ -78,13 +78,13 @@ fun GeminiAutoPilotCard(
                     Icon(
                         imageVector = Icons.Default.SmartToy,
                         contentDescription = stringResource(R.string.dashboard_gemini_title),
-                        tint = if (isEnabled) TvCyan else TvTextSecondary,
+                        tint = if (isEnabled) TvAccent else TvTextSecondary,
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.dashboard_gemini_title),
-                        color = if (isEnabled) TvCyan else TvTextPrimary,
+                        color = if (isEnabled) TvAccent else TvTextPrimary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
@@ -116,13 +116,12 @@ fun GeminiAutoPilotCard(
                         onClick = onTriggerNow,
                         enabled = isEnabled && !state.isEvaluating,
                         modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .height(30.dp)
+                            .height(34.dp)
                             .testTag("gemini_eval_now_btn"),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.filledTonalButtonColors(
-                            containerColor = TvCyan,
+                            containerColor = TvAccent,
                             contentColor = Color.Black,
                             disabledContainerColor = TvSurfaceVariant,
                             disabledContentColor = TvTextSecondary

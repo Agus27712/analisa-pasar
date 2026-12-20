@@ -212,19 +212,17 @@ fun DetailTopBar(
 
         androidx.compose.material3.Surface(
             onClick = onOpenLogcat,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(8.dp),
             color = TvSurface,
             border = androidx.compose.foundation.BorderStroke(0.8.dp, TvBorder),
-            modifier = Modifier
-                .minimumInteractiveComponentSize()
-                .size(36.dp)
+            modifier = Modifier.size(34.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Default.Terminal,
                     contentDescription = "Buka Logcat & Diagnostik Lengkap",
                     tint = TvGreen,
-                    modifier = Modifier.size(17.dp)
+                    modifier = Modifier.size(16.dp)
                 )
             }
         }

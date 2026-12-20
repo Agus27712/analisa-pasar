@@ -1,25 +1,19 @@
 package agu.analys.ui.components.dashboard
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import agu.analys.ui.theme.*
@@ -31,113 +25,87 @@ enum class DashboardQuickFilter {
     WATCHLIST
 }
 
+/**
+ * Tab filter underline gaya bursa (Binance / Bybit) — satu baris bersih tanpa pill warna-warni.
+ */
 @Composable
 fun QuickFilterChips(
     selectedFilter: DashboardQuickFilter,
     onSelectFilter: (DashboardQuickFilter) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .background(TvBackground)
     ) {
-        FilterChipItem(
-            label = "Semua",
-            icon = null,
-            isSelected = selectedFilter == DashboardQuickFilter.ALL,
-            onClick = { onSelectFilter(DashboardQuickFilter.ALL) },
-            testTag = "filter_all"
-        )
-
-        FilterChipItem(
-            label = "Signal Kuat",
-            icon = Icons.Default.Star,
-            isSelected = selectedFilter == DashboardQuickFilter.STRONG_SIGNAL,
-            onClick = { onSelectFilter(DashboardQuickFilter.STRONG_SIGNAL) },
-            activeBgColor = TvCyan,
-            activeTextColor = Color(0xFF090D14),
-            testTag = "filter_strong_signal"
-        )
-
-        FilterChipItem(
-            label = "Holding",
-            icon = Icons.Default.Lock,
-            isSelected = selectedFilter == DashboardQuickFilter.HOLDING,
-            onClick = { onSelectFilter(DashboardQuickFilter.HOLDING) },
-            activeBgColor = TvGreen,
-            activeTextColor = Color(0xFF090D14),
-            testTag = "filter_holding"
-        )
-
-        FilterChipItem(
-            label = "Watchlist",
-            icon = Icons.Default.StarBorder,
-            isSelected = selectedFilter == DashboardQuickFilter.WATCHLIST,
-            onClick = { onSelectFilter(DashboardQuickFilter.WATCHLIST) },
-            activeBgColor = TvOrange,
-            activeTextColor = Color(0xFF090D14),
-            testTag = "filter_watchlist"
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ExchangeFilterTab(
+                label = "Semua",
+                isSelected = selectedFilter == DashboardQuickFilter.ALL,
+                onClick = { onSelectFilter(DashboardQuickFilter.ALL) },
+                testTag = "filter_all"
+            )
+            ExchangeFilterTab(
+                label = "Sinyal",
+                isSelected = selectedFilter == DashboardQuickFilter.STRONG_SIGNAL,
+                onClick = { onSelectFilter(DashboardQuickFilter.STRONG_SIGNAL) },
+                testTag = "filter_strong_signal"
+            )
+            ExchangeFilterTab(
+                label = "Holding",
+                isSelected = selectedFilter == DashboardQuickFilter.HOLDING,
+                onClick = { onSelectFilter(DashboardQuickFilter.HOLDING) },
+                testTag = "filter_holding"
+            )
+            ExchangeFilterTab(
+                label = "Watchlist",
+                isSelected = selectedFilter == DashboardQuickFilter.WATCHLIST,
+                onClick = { onSelectFilter(DashboardQuickFilter.WATCHLIST) },
+                testTag = "filter_watchlist"
+            )
+        }
+        HorizontalDivider(color = TvBorder.copy(alpha = 0.7f), thickness = 0.5.dp)
     }
 }
 
 @Composable
-private fun FilterChipItem(
+private fun ExchangeFilterTab(
     label: String,
-    icon: ImageVector?,
     isSelected: Boolean,
     onClick: () -> Unit,
-    activeBgColor: Color = TvCyan,
-    activeTextColor: Color = Color(0xFF090D14),
-    testTag: String = ""
+    testTag: String
 ) {
-    val bgColor = if (isSelected) activeBgColor else TvCardBackground
-    val contentColor = if (isSelected) activeTextColor else TvTextSecondary
-    val border = if (isSelected) null else BorderStroke(1.dp, TvBorder)
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        color = bgColor,
-        border = border,
+    Column(
         modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .testTag(testTag)
+            .heightIn(min = 42.dp)
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            if (icon != null && label != "Signal Kuat") {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-
-            Text(
-                text = label,
-                color = contentColor,
-                fontSize = 12.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-            )
-
-            if (label == "Signal Kuat" && icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = contentColor,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = label,
+            color = if (isSelected) TvTextPrimary else TvTextSecondary,
+            fontSize = 13.5.sp,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .width(if (isSelected) 22.dp else 0.dp)
+                .height(2.5.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(if (isSelected) TvAccent else Color.Transparent)
+        )
     }
 }
-

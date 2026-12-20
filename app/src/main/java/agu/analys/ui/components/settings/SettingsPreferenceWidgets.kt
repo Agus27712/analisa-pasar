@@ -76,6 +76,23 @@ enum class PinDialogAction {
     UNLOCK_ONLY
 }
 
+/**
+ * Standar tunggal frame halaman Pengaturan & seluruh sub-halaman.
+ * Menghilangkan ketidaksamaan sudut (10/12/14/16/18dp), margin, dan border antar kategori.
+ */
+object SettingsFrameDefaults {
+    val ScreenHorizontalPadding = 16.dp
+    val ScreenVerticalPadding = 14.dp
+    val SectionSpacing = 16.dp
+    val CardCornerRadius = 12.dp
+    val CardBorderWidth = 0.8.dp
+    val CardContentPadding = 14.dp
+    val InnerRowHorizontalPadding = 14.dp
+    val InnerRowVerticalPadding = 13.dp
+    val DividerInsetStart = 58.dp
+    val CardShape get() = RoundedCornerShape(CardCornerRadius)
+}
+
 @Composable
 fun AndroidSettingsGroup(
     title: String,
@@ -88,16 +105,36 @@ fun AndroidSettingsGroup(
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
-            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+            modifier = Modifier.padding(start = 2.dp, bottom = 8.dp)
         )
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
+            shape = SettingsFrameDefaults.CardShape,
             colors = CardDefaults.cardColors(containerColor = TvCardBackground),
-            border = BorderStroke(1.dp, TvBorder)
+            border = BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
         ) {
             Column(content = content)
         }
+    }
+}
+
+@Composable
+fun SettingsFrameCard(
+    modifier: Modifier = Modifier,
+    borderColor: Color? = null,
+    containerColor: Color? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = SettingsFrameDefaults.CardShape,
+        colors = CardDefaults.cardColors(containerColor = containerColor ?: TvCardBackground),
+        border = BorderStroke(SettingsFrameDefaults.CardBorderWidth, borderColor ?: TvBorder)
+    ) {
+        Column(
+            modifier = Modifier.padding(SettingsFrameDefaults.CardContentPadding),
+            content = content
+        )
     }
 }
 
@@ -110,7 +147,7 @@ fun AndroidPreferenceItem(
     subtitle: String,
     onClick: () -> Unit,
     badge: String? = null,
-    badgeColor: Color = TvCyan,
+    badgeColor: Color = TvAccent,
     modifier: Modifier = Modifier
 ) {
     Row(
@@ -118,13 +155,16 @@ fun AndroidPreferenceItem(
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(
+                horizontal = SettingsFrameDefaults.InnerRowHorizontalPadding,
+                vertical = SettingsFrameDefaults.InnerRowVerticalPadding
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .background(iconBackground),
             contentAlignment = Alignment.Center
         ) {
@@ -132,10 +172,10 @@ fun AndroidPreferenceItem(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -158,16 +198,15 @@ fun AndroidPreferenceItem(
         if (!badge.isNullOrBlank()) {
             Spacer(Modifier.width(8.dp))
             Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = badgeColor.copy(alpha = 0.14f),
-                border = BorderStroke(1.dp, badgeColor.copy(alpha = 0.35f))
+                shape = RoundedCornerShape(6.dp),
+                color = badgeColor.copy(alpha = 0.14f)
             ) {
                 Text(
                     text = badge,
                     color = badgeColor,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
                 )
             }
         }
@@ -175,8 +214,8 @@ fun AndroidPreferenceItem(
         Icon(
             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
             contentDescription = null,
-            tint = TvTextSecondary.copy(alpha = 0.75f),
-            modifier = Modifier.size(20.dp)
+            tint = TvTextMuted,
+            modifier = Modifier.size(18.dp)
         )
     }
 }
@@ -197,13 +236,16 @@ fun AndroidPreferenceSwitchItem(
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
             .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(
+                horizontal = SettingsFrameDefaults.InnerRowHorizontalPadding,
+                vertical = 11.dp
+            ),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(11.dp))
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .background(iconBackground),
             contentAlignment = Alignment.Center
         ) {
@@ -211,10 +253,10 @@ fun AndroidPreferenceSwitchItem(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -242,7 +284,7 @@ fun AndroidPreferenceSwitchItem(
                 checkedThumbColor = Color.Black,
                 checkedTrackColor = TvGreen,
                 uncheckedThumbColor = TvTextSecondary,
-                uncheckedTrackColor = TvSurface
+                uncheckedTrackColor = TvSurfaceVariant
             )
         )
     }

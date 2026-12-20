@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
@@ -13,7 +14,6 @@ import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,6 +27,10 @@ import agu.analys.model.PriceAlert
 import agu.analys.model.Timeframe
 import agu.analys.ui.theme.*
 
+/**
+ * Baris tunggal kompak TF & shortcut (kembali ke susunan awal sebelum refaktorisasi).
+ * Tanpa inflation lebar minimumInteractiveComponentSize agar tidak saling bertabrakan di layar HP.
+ */
 @Composable
 fun DetailControlsRow(
     selectedTimeframe: Timeframe,
@@ -47,113 +51,110 @@ fun DetailControlsRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Timeframe Chips (Grup Kiri) - STATIS tanpa scroll agar mudah di-tap cepat
+        // Grup Kiri: Timeframe ringkas statis 1 baris
         Row(
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             listOf(Timeframe.M1, Timeframe.M15, Timeframe.H1, Timeframe.H4, Timeframe.D1).forEach { tf ->
                 val isSelected = selectedTimeframe == tf
                 Box(
                     modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(if (isSelected) TvCyan.copy(alpha = 0.14f) else TvSurface)
-                        .border(1.dp, if (isSelected) TvCyan.copy(alpha = 0.6f) else TvBorder, RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(if (isSelected) TvAccent.copy(alpha = 0.16f) else Color.Transparent)
+                        .border(
+                            width = 0.8.dp,
+                            color = if (isSelected) TvAccent.copy(alpha = 0.65f) else Color.Transparent,
+                            shape = RoundedCornerShape(6.dp)
+                        )
                         .clickable { onSelectTimeframe(tf) }
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = 6.dp, vertical = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = tf.label.uppercase(),
-                        color = if (isSelected) TvCyan else TvTextSecondary,
+                        color = if (isSelected) TvAccent else TvTextSecondary,
                         style = MonoNumberStyle.copy(
                             fontSize = 11.sp,
                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                        )
+                        ),
+                        maxLines = 1
                     )
                 }
             }
         }
-        
-        Spacer(Modifier.weight(1f))
 
-        // Quick Action Icons (Grup Kanan) - SCROLLABLE & RAPI (Tersembunyi via scroll di sebelah kanan)
+        Spacer(Modifier.width(6.dp))
+
+        // Grup Kanan: Shortcut ikon ringkas scrollable dalam 1 baris
         Row(
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .widthIn(max = 140.dp) // Membatasi lebar agar pas menampilkan 4 item terpenting, sisanya tersembunyi lewat scroll
-                .horizontalScroll(androidx.compose.foundation.rememberScrollState())
+                .widthIn(max = 152.dp)
+                .horizontalScroll(rememberScrollState())
         ) {
             val activeAlertCount = priceAlerts.count { it.isEnabled && !it.isTriggered }
 
-            // 1. Portofolio Shortcut Icon Button
             DetailQuickActionButton(
                 icon = Icons.Default.AccountBalanceWallet,
                 tint = TvGreen,
-                bgColor = TvGreen.copy(alpha = 0.12f),
-                borderColor = TvGreen.copy(alpha = 0.4f),
+                bgColor = TvGreen.copy(alpha = 0.10f),
+                borderColor = TvGreen.copy(alpha = 0.30f),
                 contentDescription = "Portofolio",
                 onClick = onOpenPortfolio
             )
 
-            // 2. Alert Icon Button (Notif)
             DetailQuickActionButton(
                 icon = if (activeAlertCount > 0) Icons.Default.Notifications else Icons.Default.NotificationsNone,
-                tint = if (activeAlertCount > 0) TvBlue else TvTextSecondary,
-                bgColor = if (activeAlertCount > 0) TvBlue.copy(alpha = 0.15f) else TvSurface,
-                borderColor = if (activeAlertCount > 0) TvBlue.copy(alpha = 0.5f) else TvBorder,
+                tint = if (activeAlertCount > 0) TvAccent else TvTextSecondary,
+                bgColor = if (activeAlertCount > 0) TvAccent.copy(alpha = 0.12f) else TvSurface,
+                borderColor = if (activeAlertCount > 0) TvAccent.copy(alpha = 0.40f) else TvBorder,
                 contentDescription = "Alert",
                 onClick = onOpenAlerts
             )
 
-            // 3. AI Assistant Icon Button (Analisa AI)
             DetailQuickActionButton(
                 icon = Icons.Default.AutoAwesome,
-                tint = TvBlue,
-                bgColor = TvBlue.copy(alpha = 0.12f),
-                borderColor = TvBlue.copy(alpha = 0.4f),
+                tint = TvAccent,
+                bgColor = TvAccent.copy(alpha = 0.10f),
+                borderColor = TvAccent.copy(alpha = 0.30f),
                 contentDescription = "AI Analisa",
                 onClick = onOpenAiAssistant
             )
 
-            // 4. Favorit Icon Button (Bookmark)
             DetailQuickActionButton(
                 icon = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
                 tint = if (isFavorite) TvAmber else TvTextSecondary,
                 bgColor = if (isFavorite) TvAmber.copy(alpha = 0.12f) else TvSurface,
-                borderColor = if (isFavorite) TvAmber.copy(alpha = 0.4f) else TvBorder,
+                borderColor = if (isFavorite) TvAmber.copy(alpha = 0.35f) else TvBorder,
                 contentDescription = "Favorit",
                 onClick = onToggleFavorite
             )
 
-            // 5. Simulasi Icon Button (Hidden by scroll)
             DetailQuickActionButton(
                 icon = Icons.AutoMirrored.Filled.CompareArrows,
                 tint = TvGreen,
-                bgColor = TvGreen.copy(alpha = 0.12f),
-                borderColor = TvGreen.copy(alpha = 0.4f),
+                bgColor = TvGreen.copy(alpha = 0.10f),
+                borderColor = TvGreen.copy(alpha = 0.30f),
                 contentDescription = "Simulasi",
                 onClick = onOpenSimulation
             )
 
-            // 6. Belajar / Edukasi Icon Button (Hidden by scroll)
             DetailQuickActionButton(
                 icon = Icons.Default.MenuBook,
                 tint = TvBlue,
-                bgColor = TvBlue.copy(alpha = 0.12f),
-                borderColor = TvBlue.copy(alpha = 0.4f),
+                bgColor = TvBlue.copy(alpha = 0.10f),
+                borderColor = TvBlue.copy(alpha = 0.30f),
                 contentDescription = "Belajar",
                 onClick = onOpenLearning
             )
 
-            // 7. Signal Logs & Evaluasi Reliabilitas (Room DB)
             DetailQuickActionButton(
                 icon = Icons.Default.Assessment,
-                tint = TvCyan,
-                bgColor = TvCyan.copy(alpha = 0.12f),
-                borderColor = TvCyan.copy(alpha = 0.4f),
+                tint = TvAccent,
+                bgColor = TvAccent.copy(alpha = 0.10f),
+                borderColor = TvAccent.copy(alpha = 0.30f),
                 contentDescription = "Log & Evaluasi Sinyal",
                 onClick = onOpenSignalLogs
             )
@@ -172,19 +173,17 @@ fun DetailQuickActionButton(
 ) {
     Surface(
         onClick = onClick,
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .size(34.dp),
+        modifier = Modifier.size(30.dp),
         color = bgColor,
-        border = BorderStroke(1.dp, borderColor),
-        shape = RoundedCornerShape(9.dp)
+        border = BorderStroke(0.8.dp, borderColor),
+        shape = RoundedCornerShape(7.dp)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = tint,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(15.dp)
             )
         }
     }

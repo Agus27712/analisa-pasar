@@ -6376,3 +6376,20 @@ sakelar utama notifikasi dipindahkan ke sub-halaman notifikasi, dan versi aplika
 - **Pemeriksaan Markdown (`python3 tools/check_md_text.py`):** diverifikasi bebas BOM, CRLF, UTF-8 rusak, dan aksara CJK.
 
 
+
+
+## 104. Perbaikan Antarmuka Gaya Bursa Modern (Binance/Bybit) — v3.9.9 (2026-12-20)
+
+Perombakan lanjutan menindaklanjuti evaluasi instalasi langsung di perangkat HP:
+
+- **Palet Bursa (`ui/theme/Color.kt`):** `ThemeStyle.DARK_NAVY` ("Bursa Gelap (Default)") beralih ke matte charcoal netral (`#0B0E11` latar, `#14181E` permukaan/kartu, `#1E2329` variasi, `#2B3139` hairline divider), `CandleColorStyle.CLASSIC` memakai hijau `#0ECB81` dan merah `#F6465D`, serta menambah token `TvAccent` (`#F0B90B`).
+- **Dashboard (`DashboardScreen.kt`, `DashboardModernHeader.kt`, `QuickFilterChips.kt`, `FocusCoinCard.kt`, `ActiveHoldingSection.kt`, `AppBottomNavigationBar.kt`, `GeminiAutoPilotCard.kt`):**
+  - Menghapus kartu `GeminiAutoPilotCard` dari atas daftar dan tombol melayang `AI Screener`, meringkas keduanya menjadi ikon di header (`btn_header_autopilot` dengan titik status & dialog kontrol cepat, `floating_ai_screener_btn` untuk screener). Menu overflow menampung `Log & Evaluasi Sinyal` dan `Diagnostik Logcat`.
+  - Mengganti pill filter warna-warni menjadi tab underline bersih (`Semua`, `Sinyal`, `Holding`, `Watchlist`).
+  - Mengubah daftar koin menjadi **tabel harga bursa edge-to-edge** (`ExchangeTableHeader` + baris rata `FocusCoinCard` tanpa border kotak, divider `0.5.dp`, angka monospasi rata kanan, dan badge solid hijau/merah `24j %`).
+- **Detail Koin (`DetailChartScreen.kt`, `DetailControlsRow.kt`, `DetailChartSection.kt`, `DetailTopBar.kt`):**
+  - Mengembalikan baris pemilihan Timeframe dan shortcut ke **satu baris tunggal kompak** sesuai permintaan owner (tanpa dipisah 2 baris dan tanpa inflation lebar `minimumInteractiveComponentSize` agar tidak bertabrakan).
+  - Menghapus pembungkus kotak ganda di sekitar header harga, kontrol, dan chart agar grafik lebih lega di layar HP; tab analisis beralih ke gaya underline `TvAccent`.
+- **Pengaturan (`SettingsPreferenceWidgets.kt`, `SettingsScreen.kt`, `SettingsCategoryDetailContent.kt`, `TradingModeSettings.kt`, `ThemeAndVisualSettings.kt`, `TradingFeeSettings.kt`, `WatchlistManagerSettings.kt`, `RealBuyModeAndSecurityCard.kt`, `AppMaintenanceCard.kt`, `AiAssistantSettings.kt`):**
+  - Menyeragamkan seluruh halaman utama dan sub-halaman menggunakan `SettingsFrameDefaults` (`16.dp` padding layar, `12.dp` sudut kartu, `0.8.dp` hairline border, `14.dp` padding isi, latar seragam `TvCardBackground`). Sakelar utama notifikasi tetap berada di dalam sub-halaman `Notifikasi`.
+- **Versi aplikasi (`app/build.gradle.kts`):** Dinaikkan menjadi `versionName = "3.9.9"` (`versionCode = 97`).

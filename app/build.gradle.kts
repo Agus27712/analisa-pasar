@@ -37,8 +37,8 @@ android {
     applicationId = "agu.analys"
     minSdk = 24
     targetSdk = 35
-    versionCode = providers.gradleProperty("VERSION_CODE").map(String::toInt).getOrElse(96)
-    versionName = "3.9.8"
+    versionCode = providers.gradleProperty("VERSION_CODE").map(String::toInt).getOrElse(97)
+    versionName = "3.9.9"
 
     buildConfigField("String", "GEMINI_API_KEY", "\"${getSecret("GEMINI_API_KEY")}\"")
   }

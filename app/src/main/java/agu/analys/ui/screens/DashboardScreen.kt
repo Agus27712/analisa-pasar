@@ -76,6 +76,7 @@ fun DashboardScreen(
     var currentTab by remember { mutableStateOf(NavTab.WATCHLIST) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showNewsScreener by remember { mutableStateOf(false) }
+    var showAutoPilotDialog by remember { mutableStateOf(false) }
     var showLogcatDialog by remember { mutableStateOf(false) }
 
     val defaultQuote = marketDataSource.defaultQuoteAsset
@@ -366,12 +367,16 @@ fun DashboardScreen(
                 .fillMaxSize()
                 .background(TvBackground)
         ) {
-            // 1. Modern Header (Clean: Logo + Title + Status + Refresh + Signal Logs + Logcat)
+            // 1. Header Bursa Ringkas (Nama + Status | Ikon AI Screener, Auto-Pilot, Refresh, Menu)
             DashboardModernHeader(
                 marketDataSource = marketDataSource,
                 isConnected = isConnected,
                 isRefreshing = isRefreshing,
+                isAutoPilotEnabled = geminiAutoState.config.enabled,
+                hasAutoPilotBlocker = geminiAutoState.blockerReason != null,
                 onRefresh = { viewModel.refreshWorthCoinsFromMarket(resetPagination = true) },
+                onOpenAiScreener = { showNewsScreener = true },
+                onOpenAutoPilot = { showAutoPilotDialog = true },
                 onOpenLogcat = { showLogcatDialog = true },
                 onOpenSignalLogs = { viewModel.openSignalLogs() }
             )
@@ -382,7 +387,7 @@ fun DashboardScreen(
                 OfflineBanner(lost.reason) { viewModel.retryConnection() }
             }
 
-            // 2. Section HOLDING AKTIF (Sticky di atas, collapsible)
+            // 2. Strip HOLDING AKTIF ringkas (collapsible, hanya muncul bila ada posisi)
             ActiveHoldingSection(
                 items = activeHoldingList,
                 onCoinClick = { pair ->
@@ -391,64 +396,33 @@ fun DashboardScreen(
                 }
             )
 
-            // 2b. Kartu kontrol cepat Gemini Auto-Pilot (Paper / Real sesuai mode aktif)
-            GeminiAutoPilotCard(
-                state = geminiAutoState,
-                onToggleEnabled = { viewModel.setGeminiAutoTradeEnabled(it) },
-                onTriggerNow = { viewModel.triggerGeminiAutoTradeNow() },
-                onOpenSettings = onOpenSettings
-            )
-
-            // 3. Quick Filter Chips [Semua] [Signal Kuat ⭐] [💼 Holding] [⭐ Watchlist]
+            // 3. Tab Filter Underline (Semua | Sinyal | Holding | Watchlist)
             QuickFilterChips(
                 selectedFilter = selectedQuickFilter,
                 onSelectFilter = { viewModel.setDashboardQuickFilter(it) }
             )
 
-            // 4. Focus List Section Header (Dinamis sesuai Strategy Mode)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = focusListTitle,
-                    color = TvCyan,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.9.sp
-                )
-                Text(
-                    text = if (selectedQuickFilter == DashboardQuickFilter.ALL) {
-                        "${displayedPairs.size} dari $totalAvailablePairs aset"
-                    } else {
-                        "${displayedPairs.size} aset"
-                    },
-                    color = TvTextSecondary,
-                    style = MonoNumberStyle.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                )
-            }
+            // 4. Header Kolom Tabel Harga Bursa (Pair/Vol | Harga Terakhir | 24j %)
+            ExchangeTableHeader()
 
-            // 5. LazyColumn Focus List
+            // 5. LazyColumn Tabel Harga Bursa (edge-to-edge dengan hairline divider)
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(0.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 if (displayedPairs.isEmpty()) {
                     item {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = TvCardBackground,
-                            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder),
+                            border = androidx.compose.foundation.BorderStroke(0.8.dp, TvBorder),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 16.dp)
+                                .padding(horizontal = 16.dp, vertical = 20.dp)
                         ) {
                             Column(
                                 modifier = Modifier
@@ -481,7 +455,7 @@ fun DashboardScreen(
                                     colors = ButtonDefaults.buttonColors(containerColor = TvSurfaceVariant),
                                     shape = RoundedCornerShape(8.dp)
                                 ) {
-                                    Text("Reset Filter ke Semua", color = TvCyan, fontSize = 12.sp)
+                                    Text("Reset Filter ke Semua", color = TvAccent, fontSize = 12.sp)
                                 }
                             }
                         }
@@ -539,7 +513,7 @@ fun DashboardScreen(
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(16.dp),
                                         strokeWidth = 2.dp,
-                                        color = TvCyan
+                                        color = TvAccent
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
@@ -596,69 +570,52 @@ fun DashboardScreen(
             )
         }
 
-        // Draggable AI Screener Shortcut Button
-        var fabOffsetX by remember { mutableStateOf(0f) }
-        var fabOffsetY by remember { mutableStateOf(0f) }
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 16.dp, bottom = 72.dp)
-                .offset { IntOffset(fabOffsetX.roundToInt(), fabOffsetY.roundToInt()) }
-                .minimumInteractiveComponentSize()
-                .pointerInput(Unit) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        var dragDistance = 0f
-                        var isDown = true
-                        while (isDown) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null || !change.pressed) {
-                                isDown = false
-                                if (dragDistance < 15f) {
-                                    showNewsScreener = true
-                                }
-                            } else {
-                                val delta = change.positionChange()
-                                if (delta != androidx.compose.ui.geometry.Offset.Zero) {
-                                    dragDistance += kotlin.math.abs(delta.x) + kotlin.math.abs(delta.y)
-                                    if (dragDistance > 6f) {
-                                        change.consume()
-                                        fabOffsetX += delta.x
-                                        fabOffsetY += delta.y
-                                    }
-                                }
+        // Dialog Kontrol Cepat Gemini Auto-Pilot (dipicu dari ikon header)
+        if (showAutoPilotDialog) {
+            Dialog(onDismissRequest = { showAutoPilotDialog = false }) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = TvBackground,
+                    border = androidx.compose.foundation.BorderStroke(0.8.dp, TvBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Kontrol Gemini Auto-Pilot",
+                                color = TvTextPrimary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            IconButton(onClick = { showAutoPilotDialog = false }) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Tutup",
+                                    tint = TvTextSecondary,
+                                    modifier = Modifier.size(18.dp)
+                                )
                             }
                         }
+                        GeminiAutoPilotCard(
+                            state = geminiAutoState,
+                            onToggleEnabled = { viewModel.setGeminiAutoTradeEnabled(it) },
+                            onTriggerNow = { viewModel.triggerGeminiAutoTradeNow() },
+                            onOpenSettings = {
+                                showAutoPilotDialog = false
+                                onOpenSettings()
+                            }
+                        )
                     }
-                }
-                .testTag("floating_ai_screener_btn")
-        ) {
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = TvSurfaceVariant,
-                shadowElevation = 6.dp,
-                border = androidx.compose.foundation.BorderStroke(
-                    1.dp,
-                    Brush.linearGradient(
-                        listOf(TvCyan.copy(alpha = 0.7f), TvBlue.copy(alpha = 0.7f))
-                    )
-                )
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Text("✨", fontSize = 12.sp)
-                    Text(
-                        text = "AI Screener",
-                        color = TvTextPrimary,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.2.sp
-                    )
                 }
             }
         }

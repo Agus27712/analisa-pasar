@@ -40,14 +40,14 @@ fun RealBuyModeAndSecurityCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = SettingsFrameDefaults.CardShape,
         colors = CardDefaults.cardColors(containerColor = TvCardBackground),
         border = androidx.compose.foundation.BorderStroke(
-            1.dp,
+            SettingsFrameDefaults.CardBorderWidth,
             if (isRealBuyMode) TvGreen else TvBorder
         )
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(SettingsFrameDefaults.CardContentPadding)) {
             // Header + Switch
             Row(
                 modifier = Modifier.fillMaxWidth(),

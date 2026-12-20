@@ -55,11 +55,11 @@ fun AiAssistantSettings(
     SectionHeader(stringResource(R.string.gemini_ai_title))
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = SettingsFrameDefaults.CardShape,
         colors = CardDefaults.cardColors(containerColor = TvCardBackground),
-        border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+        border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(SettingsFrameDefaults.CardContentPadding)) {
             var keyInput by remember(geminiApiKey) { mutableStateOf(geminiApiKey) }
             var showKey by remember { mutableStateOf(false) }
             var savedNotice by remember { mutableStateOf(false) }

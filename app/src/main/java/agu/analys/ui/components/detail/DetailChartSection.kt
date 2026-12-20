@@ -47,20 +47,20 @@ fun DetailChartSection(
         ) {
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(10.dp),
                 colors = CardDefaults.cardColors(containerColor = TvSurface),
-                border = BorderStroke(1.dp, TvBorder)
+                border = BorderStroke(0.8.dp, TvBorder)
             ) {
-                Column(Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
+                Column(Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            "CANDLESTICK · ${selectedTimeframe.label.uppercase()}",
-                            color = TvCyan,
-                            fontSize = 10.5.sp,
+                            "CHART · ${selectedTimeframe.label.uppercase()}",
+                            color = TvAccent,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.6.sp
                         )
@@ -68,8 +68,8 @@ fun DetailChartSection(
                             val chipColors = FilterChipDefaults.filterChipColors(
                                 containerColor = Color.Transparent,
                                 labelColor = TvTextSecondary,
-                                selectedContainerColor = TvCyan.copy(alpha = 0.16f),
-                                selectedLabelColor = TvCyan
+                                selectedContainerColor = TvAccent.copy(alpha = 0.16f),
+                                selectedLabelColor = TvAccent
                             )
                             val chipBorder = FilterChipDefaults.filterChipBorder(
                                 borderColor = TvBorder,
@@ -83,7 +83,7 @@ fun DetailChartSection(
                                 colors = chipColors,
                                 border = chipBorder,
                                 shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.minimumInteractiveComponentSize().height(26.dp)
+                                modifier = Modifier.height(26.dp)
                             )
                             FilterChip(
                                 selected = showStochRsi,
@@ -92,7 +92,7 @@ fun DetailChartSection(
                                 colors = chipColors,
                                 border = chipBorder,
                                 shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.minimumInteractiveComponentSize().height(26.dp)
+                                modifier = Modifier.height(26.dp)
                             )
                             FilterChip(
                                 selected = showEma,
@@ -101,7 +101,7 @@ fun DetailChartSection(
                                 colors = chipColors,
                                 border = chipBorder,
                                 shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.minimumInteractiveComponentSize().height(26.dp)
+                                modifier = Modifier.height(26.dp)
                             )
                             FilterChip(
                                 selected = showVolume,
@@ -110,11 +110,11 @@ fun DetailChartSection(
                                 colors = chipColors,
                                 border = chipBorder,
                                 shape = RoundedCornerShape(6.dp),
-                                modifier = Modifier.minimumInteractiveComponentSize().height(26.dp)
+                                modifier = Modifier.height(26.dp)
                             )
                         }
                     }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
                     SimpleComposeChart(
                         prices = emptyList(),
                         candles = candles,
@@ -129,13 +129,13 @@ fun DetailChartSection(
                         targetPrice2 = signal.targetPrice2,
                         stopLoss = signal.stopLoss,
                         quoteAsset = pair.quoteAsset,
-                        modifier = Modifier.fillMaxWidth().height(232.dp)
+                        modifier = Modifier.fillMaxWidth().height(236.dp)
                     )
                 }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -143,31 +143,31 @@ fun DetailChartSection(
         ) {
             OutlinedButton(
                 onClick = { chartVisible = !chartVisible },
-                modifier = Modifier.weight(1f).minimumInteractiveComponentSize().height(38.dp),
-                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.weight(1f).height(34.dp),
+                shape = RoundedCornerShape(8.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = TvTextSecondary),
-                border = BorderStroke(1.dp, TvBorder),
-                contentPadding = PaddingValues(horizontal = 10.dp)
+                border = BorderStroke(0.8.dp, TvBorder),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) {
-                Icon(Icons.Default.ShowChart, null, modifier = Modifier.size(15.dp))
+                Icon(Icons.Default.ShowChart, null, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(5.dp))
-                Text(if (chartVisible) "Sembunyikan Grafik" else "Tampilkan Grafik", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (chartVisible) "Sembunyikan" else "Tampilkan", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
             OutlinedButton(
                 onClick = onOpenLandscapeChart,
-                modifier = Modifier.weight(1f).minimumInteractiveComponentSize().height(38.dp),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = TvCyan),
-                border = BorderStroke(1.dp, TvCyan.copy(alpha = 0.35f)),
-                contentPadding = PaddingValues(horizontal = 10.dp)
+                modifier = Modifier.weight(1f).height(34.dp),
+                shape = RoundedCornerShape(8.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = TvAccent),
+                border = BorderStroke(0.8.dp, TvAccent.copy(alpha = 0.40f)),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
             ) {
-                Icon(Icons.Default.CropRotate, null, modifier = Modifier.size(15.dp))
+                Icon(Icons.Default.CropRotate, null, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(5.dp))
                 Text("Layar Penuh", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(8.dp))
 
         CandleCountdownWidget(
             timeframe = selectedTimeframe,

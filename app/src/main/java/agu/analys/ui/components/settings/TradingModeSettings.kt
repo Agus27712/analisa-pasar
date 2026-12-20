@@ -228,9 +228,12 @@ private fun StrategyConfigPopupDialog(
             modifier = Modifier
                 .fillMaxWidth()
                 .fillMaxHeight(0.86f),
-            shape = RoundedCornerShape(16.dp),
+            shape = SettingsFrameDefaults.CardShape,
             color = TvCardBackground,
-            border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.55f))
+            border = androidx.compose.foundation.BorderStroke(
+                SettingsFrameDefaults.CardBorderWidth,
+                accentColor.copy(alpha = 0.55f)
+            )
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header Popup
@@ -356,14 +359,14 @@ fun ModeOptionCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        shape = RoundedCornerShape(12.dp),
+        shape = SettingsFrameDefaults.CardShape,
         colors = CardDefaults.cardColors(containerColor = if (isSelected) TvSurfaceVariant else TvCardBackground),
         border = androidx.compose.foundation.BorderStroke(
-            width = if (isSelected) 1.5.dp else 1.dp,
+            width = if (isSelected) 1.2.dp else SettingsFrameDefaults.CardBorderWidth,
             color = if (isSelected) tagFg else TvBorder
         )
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(SettingsFrameDefaults.CardContentPadding)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

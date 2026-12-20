@@ -5,7 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 enum class ThemeStyle(val displayName: String, val description: String) {
-    DARK_NAVY("Dark Minimalis (Default)", "Obsidian gelap lega & kontras bersih"),
+    DARK_NAVY("Bursa Gelap (Default)", "Charcoal bersih gaya Binance & Bybit"),
     OLED_BLACK("AMOLED Pitch Black", "Hitam pekat OLED hemat baterai"),
     LIGHT_CLEAN("Light Clean", "Tampilan terang Slate-50 minimalis"),
     CYBERPUNK("Cyberpunk Matrix", "Nuansa gelap hijau neon berenergi"),
@@ -32,8 +32,8 @@ enum class CandleColorStyle(
 ) {
     CLASSIC(
         "Klasik (Hijau / Merah)",
-        Color(0xFF10B981), Color(0xFF34D399),
-        Color(0xFFEF4444), Color(0xFFF87171)
+        Color(0xFF0ECB81), Color(0xFF2BD696),
+        Color(0xFFF6465D), Color(0xFFFF6B7F)
     ),
     TEAL_ROSE(
         "Modern (Teal / Rose)",
@@ -91,22 +91,22 @@ fun createCustomAppColors(
 
     return when (themeStyle) {
         ThemeStyle.DARK_NAVY -> AppColors(
-            background = Color(0xFF090D14),
-            surface = Color(0xFF0F151F),
-            surfaceVariant = Color(0xFF17202E),
-            cardBackground = Color(0xFF121822),
-            textPrimary = Color(0xFFF8FAFC),
-            textSecondary = Color(0xFF94A3B8),
-            textMuted = Color(0xFF64748B),
-            border = Color(0xFF1F2937),
+            background = Color(0xFF0B0E11),
+            surface = Color(0xFF14181E),
+            surfaceVariant = Color(0xFF1E2329),
+            cardBackground = Color(0xFF14181E),
+            textPrimary = Color(0xFFEAECEF),
+            textSecondary = Color(0xFF848E9C),
+            textMuted = Color(0xFF5E6673),
+            border = Color(0xFF2B3139),
             green = green,
             greenLight = greenLight,
             red = red,
             redLight = redLight,
             blue = blue,
             blueSoft = blueSoft,
-            amber = Color(0xFFF59E0B),
-            orange = Color(0xFFFB923C)
+            amber = Color(0xFFF0B90B),
+            orange = Color(0xFFF0B90B)
         )
         ThemeStyle.OLED_BLACK -> AppColors(
             background = Color(0xFF000000),
@@ -242,6 +242,12 @@ val TvBlue: Color @Composable get() = LocalAppColors.current.blue
 val TvBlueSoft: Color @Composable get() = LocalAppColors.current.blueSoft
 val TvAmber: Color @Composable get() = LocalAppColors.current.amber
 val TvOrange: Color @Composable get() = LocalAppColors.current.orange
+val TvAccent: Color
+    @Composable get() = if (LocalAppColors.current.textPrimary == Color(0xFF0F172A) || LocalAppColors.current.background == Color(0xFFF8FAFC)) {
+        Color(0xFFB45309) // Deep Amber legible on Light Mode
+    } else {
+        LocalAppColors.current.amber // Exchange Gold (#F0B90B on default dark)
+    }
 val TvCyan: Color
     @Composable get() = if (LocalAppColors.current.textPrimary == Color(0xFF0F172A) || LocalAppColors.current.background == Color(0xFFF8FAFC)) {
         Color(0xFF0369A1) // Sky 700 (Deep Cyan / Oceanic Blue) - gelap & terbaca jelas di Light Mode

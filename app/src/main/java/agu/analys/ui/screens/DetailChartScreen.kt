@@ -240,64 +240,51 @@ fun DetailChartScreen(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(scrollState)
-                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
         ) {
-            // ── Hero Top Card: Harga + Kontrol + Grafik Candlestick ────
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = TvCardBackground,
-                border = BorderStroke(1.dp, TvBorder)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) {
-                    DetailPriceHeader(
-                        price = displayPrice,
-                        change24h = change24h,
-                        activityText = activityText,
-                        activityColor = activityColor,
-                        quoteAsset = pair.quoteAsset,
-                        baseAsset = pair.baseAsset,
-                        symbol = pair.symbol,
-                        isFavorite = isFavorite
-                    )
+            // ── Hero Area (flat tanpa kotak ganda agar grafik & kontrol lega) ──
+            DetailPriceHeader(
+                price = displayPrice,
+                change24h = change24h,
+                activityText = activityText,
+                activityColor = activityColor,
+                quoteAsset = pair.quoteAsset,
+                baseAsset = pair.baseAsset,
+                symbol = pair.symbol,
+                isFavorite = isFavorite
+            )
 
-                    Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
 
-                    DetailControlsRow(
-                        selectedTimeframe = selectedTimeframe,
-                        onSelectTimeframe = { viewModel.selectTimeframe(it) },
-                        priceAlerts = priceAlerts,
-                        isFavorite = isFavorite,
-                        onOpenAlerts = { showPriceAlertDialog = true },
-                        onOpenPortfolio = { viewModel.openPortfolio() },
-                        onOpenAiAssistant = { showAiAssistantDialog = true },
-                        onOpenSimulation = { viewModel.openSimulation(pair) },
-                        onOpenLearning = { viewModel.openLearning() },
-                        onOpenSignalLogs = { viewModel.openSignalLogs() },
-                        onToggleFavorite = {
-                            viewModel.toggleFavorite(pair.symbol)
-                            HapticUtil.vibrateTick(context)
-                        }
-                    )
-
-                    Spacer(Modifier.height(14.dp))
-
-                    DetailChartSection(
-                        candles = candles,
-                        tick = tick,
-                        signal = signal,
-                        pair = pair,
-                        selectedTimeframe = selectedTimeframe,
-                        onOpenLandscapeChart = onOpenLandscapeChart
-                    )
+            DetailControlsRow(
+                selectedTimeframe = selectedTimeframe,
+                onSelectTimeframe = { viewModel.selectTimeframe(it) },
+                priceAlerts = priceAlerts,
+                isFavorite = isFavorite,
+                onOpenAlerts = { showPriceAlertDialog = true },
+                onOpenPortfolio = { viewModel.openPortfolio() },
+                onOpenAiAssistant = { showAiAssistantDialog = true },
+                onOpenSimulation = { viewModel.openSimulation(pair) },
+                onOpenLearning = { viewModel.openLearning() },
+                onOpenSignalLogs = { viewModel.openSignalLogs() },
+                onToggleFavorite = {
+                    viewModel.toggleFavorite(pair.symbol)
+                    HapticUtil.vibrateTick(context)
                 }
-            }
+            )
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(10.dp))
+
+            DetailChartSection(
+                candles = candles,
+                tick = tick,
+                signal = signal,
+                pair = pair,
+                selectedTimeframe = selectedTimeframe,
+                onOpenLandscapeChart = onOpenLandscapeChart
+            )
+
+            Spacer(Modifier.height(12.dp))
 
             // ── 4 Analysis Tabs Strip ───────────────────────────────────
             DetailAnalysisTabStrip(
@@ -621,47 +608,43 @@ private fun DetailAnalysisTabStrip(
     selectedTab: DetailAnalysisTab,
     onSelectTab: (DetailAnalysisTab) -> Unit
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
-        color = TvSurface,
-        border = BorderStroke(1.dp, TvBorder)
-    ) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             DetailAnalysisTab.entries.forEach { tab ->
                 val active = tab == selectedTab
-                Box(
+                Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (active) TvCyan.copy(alpha = 0.14f) else Color.Transparent)
-                        .border(
-                            width = 1.dp,
-                            color = if (active) TvCyan.copy(alpha = 0.55f) else Color.Transparent,
-                            shape = RoundedCornerShape(10.dp)
-                        )
+                        .heightIn(min = 40.dp)
                         .clickable { onSelectTab(tab) }
-                        .padding(vertical = 10.dp, horizontal = 4.dp)
                         .testTag("detail_tab_${tab.name.lowercase()}"),
-                    contentAlignment = Alignment.Center
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
                 ) {
+                    Spacer(Modifier.height(6.dp))
                     Text(
                         text = tab.label,
-                        color = if (active) TvCyan else TvTextSecondary,
-                        fontSize = 11.5.sp,
+                        color = if (active) TvTextPrimary else TvTextSecondary,
+                        fontSize = 13.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(if (active) 22.dp else 0.dp)
+                            .height(2.5.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(if (active) TvAccent else Color.Transparent)
+                    )
                 }
             }
         }
+        HorizontalDivider(color = TvBorder.copy(alpha = 0.7f), thickness = 0.5.dp)
     }
 }
 
@@ -686,9 +669,9 @@ private fun DetailKeyLevelsSummaryCard(
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = TvCardBackground,
-        border = BorderStroke(1.dp, TvBorder)
+        border = BorderStroke(0.8.dp, TvBorder)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(
@@ -729,7 +712,7 @@ private fun DetailKeyLevelsSummaryCard(
                     value = if (signal.entryPrice > 0.0) {
                         PriceFormatter.formatPrice(signal.entryPrice, quoteAsset = quoteAsset)
                     } else "—",
-                    valueColor = TvCyan,
+                    valueColor = TvAccent,
                     modifier = Modifier.weight(1f)
                 )
                 KeyLevelMetricBox(
@@ -756,11 +739,11 @@ private fun DetailKeyLevelsSummaryCard(
                 onClick = onOpenExecutionTab,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
+                    .height(44.dp)
                     .testTag("btn_open_execution_tab"),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = TvCyan),
-                border = BorderStroke(1.dp, TvCyan.copy(alpha = 0.45f))
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = TvAccent),
+                border = BorderStroke(0.8.dp, TvAccent.copy(alpha = 0.45f))
             ) {
                 Text(
                     text = if (isHolding) "Kelola Posisi & Exit di Tab Eksekusi" else "Buka Tab Eksekusi",
@@ -787,9 +770,9 @@ private fun KeyLevelMetricBox(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
-        color = TvSurface,
-        border = BorderStroke(1.dp, TvBorder.copy(alpha = 0.8f))
+        shape = RoundedCornerShape(10.dp),
+        color = TvBackground,
+        border = BorderStroke(0.8.dp, TvBorder.copy(alpha = 0.8f))
     ) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)) {
             Text(

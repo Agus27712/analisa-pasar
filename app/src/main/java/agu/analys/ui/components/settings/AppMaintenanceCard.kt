@@ -45,11 +45,11 @@ fun AppMaintenanceCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = SettingsFrameDefaults.CardShape,
         colors = CardDefaults.cardColors(containerColor = TvCardBackground),
-        border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+        border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(SettingsFrameDefaults.CardContentPadding)) {
             // Diagnostik & Logcat Lengkap Section
             Row(
                 modifier = Modifier.fillMaxWidth(),

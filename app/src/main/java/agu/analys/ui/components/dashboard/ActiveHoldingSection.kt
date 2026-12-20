@@ -89,7 +89,7 @@ fun ActiveHoldingSection(
                     modifier = Modifier
                         .size(6.dp)
                         .clip(CircleShape)
-                        .background(TvCyan)
+                        .background(TvAccent)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -178,11 +178,11 @@ fun ActiveHoldingCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(10.dp),
         color = TvCardBackground,
-        border = BorderStroke(1.dp, TvBorder),
+        border = BorderStroke(0.8.dp, TvBorder),
         modifier = Modifier
-            .widthIn(min = 176.dp, max = 208.dp)
+            .widthIn(min = 160.dp, max = 188.dp)
             .wrapContentHeight()
             .clickable(onClick = onClick)
             .testTag("holding_card_${item.pair.symbol}")

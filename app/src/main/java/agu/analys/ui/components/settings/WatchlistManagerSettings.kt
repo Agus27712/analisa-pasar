@@ -85,9 +85,9 @@ fun WatchlistManagerSettings(
         SectionHeader("PAKET PRESET WATCHLIST CEPAT (${marketDataSource.label.uppercase()})")
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+            shape = SettingsFrameDefaults.CardShape,
+            colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+            border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 Row(
@@ -161,9 +161,9 @@ fun WatchlistManagerSettings(
         SectionHeader("TAMBAH PAIR MANUAL (${marketDataSource.label.uppercase()})")
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+            shape = SettingsFrameDefaults.CardShape,
+            colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+            border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
         ) {
             Column(modifier = Modifier.padding(12.dp)) {
                 // Selector Kuotasi Aktif (USDT / IDR)
@@ -353,9 +353,9 @@ fun WatchlistManagerSettings(
         SectionHeader("DAFTAR PAIR WATCHLIST AKTIF (${currentWatchlist.size})")
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-            border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+            shape = SettingsFrameDefaults.CardShape,
+            colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+            border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
         ) {
             Column(modifier = Modifier.padding(10.dp)) {
                 if (currentWatchlist.isEmpty()) {

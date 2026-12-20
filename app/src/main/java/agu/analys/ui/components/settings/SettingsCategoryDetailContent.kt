@@ -165,12 +165,12 @@ fun SettingsCategoryDetailContent(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onSourceChange(source) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = SettingsFrameDefaults.CardShape,
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) accent.copy(alpha = 0.12f) else TvCardBackground
+                            containerColor = if (isSelected) accent.copy(alpha = 0.10f) else TvCardBackground
                         ),
-                        border = androidx.compose.foundation.BorderStroke(
-                            width = if (isSelected) 1.5.dp else 1.dp,
+                        border = BorderStroke(
+                            width = if (isSelected) 1.2.dp else SettingsFrameDefaults.CardBorderWidth,
                             color = if (isSelected) accent else TvBorder
                         )
                     ) {
@@ -259,9 +259,9 @@ fun SettingsCategoryDetailContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clickable { viewModel.openLearning() },
-                shape = RoundedCornerShape(12.dp),
+                shape = SettingsFrameDefaults.CardShape,
                 colors = CardDefaults.cardColors(containerColor = TvCardBackground),
-                border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+                border = BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -379,10 +379,10 @@ fun SettingsCategoryDetailContent(
             SectionHeader("KONTROL UTAMA NOTIFIKASI")
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
+                shape = SettingsFrameDefaults.CardShape,
                 colors = CardDefaults.cardColors(containerColor = TvCardBackground),
                 border = BorderStroke(
-                    width = 1.dp,
+                    width = SettingsFrameDefaults.CardBorderWidth,
                     color = if (isNotificationsEnabled) TvGreen.copy(alpha = 0.45f) else TvBorder
                 )
             ) {
@@ -398,7 +398,7 @@ fun SettingsCategoryDetailContent(
             }
 
             AnimatedVisibility(visible = isNotificationsEnabled) {
-                Column(modifier = Modifier.padding(top = 16.dp)) {
+                Column(modifier = Modifier.padding(top = SettingsFrameDefaults.SectionSpacing)) {
                     SectionHeader("SALURAN PERINGATAN")
                     Text(
                         text = "Pilih jenis peringatan yang tetap diizinkan mengirim notifikasi ke perangkat Anda.",
@@ -409,9 +409,9 @@ fun SettingsCategoryDetailContent(
                     )
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = SettingsFrameDefaults.CardShape,
                         colors = CardDefaults.cardColors(containerColor = TvCardBackground),
-                        border = BorderStroke(1.dp, TvBorder)
+                        border = BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
                     ) {
                         Column {
                             AndroidPreferenceSwitchItem(

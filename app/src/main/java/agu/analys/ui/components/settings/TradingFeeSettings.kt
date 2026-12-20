@@ -39,11 +39,11 @@ fun TradingFeeSettings(
     SectionHeader(stringResource(R.string.settings_fee_header))
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
+        shape = SettingsFrameDefaults.CardShape,
         colors = CardDefaults.cardColors(containerColor = TvCardBackground),
-        border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+        border = androidx.compose.foundation.BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
     ) {
-        Column(Modifier.padding(14.dp)) {
+        Column(Modifier.padding(SettingsFrameDefaults.CardContentPadding)) {
             Text(
                 "Eksekusi otomatis memakai Taker Market agar fill langsung di bursa. Tarif default menyesuaikan bursa dan kuotasi pair aktif.",
                 color = TvTextSecondary,

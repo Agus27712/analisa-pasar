@@ -3,7 +3,6 @@ package agu.analys.ui.components.dashboard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
@@ -15,8 +14,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -40,39 +37,43 @@ fun AppBottomNavigationBar(
             .navigationBarsPadding()
     ) {
         HorizontalDivider(
-            color = TvBorder,
-            thickness = 1.dp
+            color = TvBorder.copy(alpha = 0.7f),
+            thickness = 0.5.dp
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 4.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.SpaceAround,
             verticalAlignment = Alignment.CenterVertically
         ) {
             NavItem(
                 icon = Icons.AutoMirrored.Filled.FormatListBulleted,
-                label = "Watchlist",
+                label = "Pasar",
                 isSelected = currentTab == NavTab.WATCHLIST,
-                onClick = { onSelectTab(NavTab.WATCHLIST) }
+                onClick = { onSelectTab(NavTab.WATCHLIST) },
+                modifier = Modifier.weight(1f)
             )
             NavItem(
                 icon = Icons.Default.AccountBalanceWallet,
                 label = "Portofolio",
                 isSelected = currentTab == NavTab.PORTOFOLIO,
-                onClick = { onSelectTab(NavTab.PORTOFOLIO) }
+                onClick = { onSelectTab(NavTab.PORTOFOLIO) },
+                modifier = Modifier.weight(1f)
             )
             NavItem(
                 icon = Icons.AutoMirrored.Filled.CompareArrows,
                 label = "Simulasi",
                 isSelected = currentTab == NavTab.SIMULASI,
-                onClick = { onSelectTab(NavTab.SIMULASI) }
+                onClick = { onSelectTab(NavTab.SIMULASI) },
+                modifier = Modifier.weight(1f)
             )
             NavItem(
                 icon = Icons.Default.Settings,
                 label = "Pengaturan",
                 isSelected = currentTab == NavTab.SETTINGS,
-                onClick = { onSelectTab(NavTab.SETTINGS) }
+                onClick = { onSelectTab(NavTab.SETTINGS) },
+                modifier = Modifier.weight(1f)
             )
         }
     }
@@ -83,39 +84,31 @@ private fun NavItem(
     icon: ImageVector,
     label: String,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val activeColor = TvCyan
+    val activeColor = TvAccent
     Column(
-        modifier = Modifier
+        modifier = modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(12.dp))
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 4.dp),
+            .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (isSelected) activeColor.copy(alpha = 0.14f) else Color.Transparent)
-                .padding(horizontal = 12.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (isSelected) activeColor else TvTextSecondary,
-                modifier = Modifier.size(20.dp)
-            )
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = if (isSelected) activeColor else TvTextMuted,
+            modifier = Modifier.size(21.dp)
+        )
         Spacer(Modifier.height(2.dp))
         Text(
             text = label,
-            color = if (isSelected) activeColor else TvTextSecondary,
-            fontSize = 11.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+            color = if (isSelected) TvTextPrimary else TvTextMuted,
+            fontSize = 10.5.sp,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1
         )
     }
 }
-

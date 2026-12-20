@@ -313,9 +313,12 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .padding(
+                            horizontal = SettingsFrameDefaults.ScreenHorizontalPadding,
+                            vertical = SettingsFrameDefaults.ScreenVerticalPadding
+                        )
                 ) {
-                    // Bento Status Header (2-Column Dark Minimalis)
+                    // Status Header (2-Column seragam dengan frame SettingsFrameDefaults)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -323,9 +326,9 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                         val modeColor = if (isRealBuyMode) TvRed else TvGreen
                         Surface(
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = SettingsFrameDefaults.CardShape,
                             color = TvCardBackground,
-                            border = BorderStroke(1.dp, modeColor.copy(alpha = 0.35f))
+                            border = BorderStroke(SettingsFrameDefaults.CardBorderWidth, modeColor.copy(alpha = 0.45f))
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
@@ -363,9 +366,9 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
 
                         Surface(
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = SettingsFrameDefaults.CardShape,
                             color = TvCardBackground,
-                            border = BorderStroke(1.dp, TvBorder)
+                            border = BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
                         ) {
                             Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
@@ -378,7 +381,7 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                                 Spacer(Modifier.height(6.dp))
                                 Text(
                                     text = "${selectedSource.label} · ${strategyMode.name}",
-                                    color = TvCyan,
+                                    color = TvAccent,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -548,21 +551,24 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                     Spacer(Modifier.height(24.dp))
                 }
             } else {
-                // SUB-SETTING DETAILED CATEGORY SCREEN
+                // SUB-SETTING DETAILED CATEGORY SCREEN (frame seragam dengan halaman utama)
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .padding(
+                            horizontal = SettingsFrameDefaults.ScreenHorizontalPadding,
+                            vertical = SettingsFrameDefaults.ScreenVerticalPadding
+                        )
                 ) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = CardDefaults.cardColors(containerColor = TvSurfaceVariant),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+                        shape = SettingsFrameDefaults.CardShape,
+                        colors = CardDefaults.cardColors(containerColor = TvCardBackground),
+                        border = BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
+                            modifier = Modifier.padding(SettingsFrameDefaults.CardContentPadding),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -790,7 +796,7 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                             .fillMaxWidth()
                             .height(46.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = TvGreen),
-                        shape = RoundedCornerShape(10.dp)
+                        shape = SettingsFrameDefaults.CardShape
                     ) {
                         if (saved) Icon(Icons.Default.CheckCircle, null, modifier = Modifier.size(18.dp), tint = Color.Black)
                         Spacer(Modifier.width(6.dp))
@@ -809,9 +815,9 @@ fun SettingsScreen(viewModel: TradingViewModel, onBack: () -> Unit, modifier: Mo
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(46.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = SettingsFrameDefaults.CardShape,
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = TvTextSecondary),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, TvBorder)
+                        border = BorderStroke(SettingsFrameDefaults.CardBorderWidth, TvBorder)
                     ) {
                         Text("Kembali ke Daftar Pengaturan", color = TvTextSecondary, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
                     }
