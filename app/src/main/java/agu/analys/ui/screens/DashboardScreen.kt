@@ -10,19 +10,23 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterListOff
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -71,9 +75,14 @@ fun DashboardScreen(
     val isRefreshing by viewModel.isRefreshing.collectAsState()
     val dashboardAllLimit by viewModel.dashboardAllLimit.collectAsState()
     val geminiAutoState by viewModel.geminiAutoTradeState.collectAsState()
+    val paperExitSnapshots by viewModel.paperExitSnapshots.collectAsState()
+    val simulationHistory by viewModel.simulationHistory.collectAsState()
 
     val selectedQuickFilter by viewModel.dashboardQuickFilter.collectAsState()
     var currentTab by remember { mutableStateOf(NavTab.WATCHLIST) }
+    var searchQuery by remember { mutableStateOf("") }
+    var sortField by remember { mutableStateOf(DashboardSortField.NONE) }
+    var sortAscending by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var showNewsScreener by remember { mutableStateOf(false) }
     var showAutoPilotDialog by remember { mutableStateOf(false) }
@@ -294,26 +303,54 @@ fun DashboardScreen(
         }
     }
 
-    // 2. Pasangan koin yang ditampilkan (Tab SEMUA dipaginasi 15 chunk bertahap, tab filter lain tanpa perubahan)
-    val totalAvailablePairs = remember(selectedQuickFilter, allVolumeSortedPairs.size, filteredFocusPairs.size) {
-        if (selectedQuickFilter == DashboardQuickFilter.ALL) {
-            allVolumeSortedPairs.size
+    // 2. Pasangan koin yang ditampilkan (mendukung pencarian & pengurutan Pair / Harga / 24j %)
+    val normalizedQuery = searchQuery.trim()
+    val sourcePairs = remember(selectedQuickFilter, allVolumeSortedPairs, filteredFocusPairs) {
+        if (selectedQuickFilter == DashboardQuickFilter.ALL) allVolumeSortedPairs else filteredFocusPairs
+    }
+
+    val matchedPairs = remember(sourcePairs, normalizedQuery, sortField, sortAscending, allTicks) {
+        val filtered = if (normalizedQuery.isEmpty()) {
+            sourcePairs
         } else {
-            filteredFocusPairs.size
+            sourcePairs.filter { p ->
+                p.symbol.contains(normalizedQuery, ignoreCase = true) ||
+                    p.baseAsset.contains(normalizedQuery, ignoreCase = true) ||
+                    p.quoteAsset.contains(normalizedQuery, ignoreCase = true) ||
+                    p.displayName.contains(normalizedQuery, ignoreCase = true)
+            }
+        }
+
+        when (sortField) {
+            DashboardSortField.NONE -> filtered
+            DashboardSortField.PAIR -> {
+                if (sortAscending) filtered.sortedBy { it.baseAsset.uppercase() }
+                else filtered.sortedByDescending { it.baseAsset.uppercase() }
+            }
+            DashboardSortField.PRICE -> {
+                if (sortAscending) filtered.sortedBy { allTicks[it.symbol]?.price ?: Double.MAX_VALUE }
+                else filtered.sortedByDescending { allTicks[it.symbol]?.price ?: -1.0 }
+            }
+            DashboardSortField.CHANGE_24H -> {
+                if (sortAscending) filtered.sortedBy { allTicks[it.symbol]?.change24h ?: Double.MAX_VALUE }
+                else filtered.sortedByDescending { allTicks[it.symbol]?.change24h ?: -Double.MAX_VALUE }
+            }
         }
     }
 
+    val totalAvailablePairs = matchedPairs.size
+
     val displayedPairs = remember(
         selectedQuickFilter,
-        allVolumeSortedPairs,
-        filteredFocusPairs,
-        dashboardAllLimit
+        matchedPairs,
+        dashboardAllLimit,
+        normalizedQuery,
+        sortField
     ) {
-        when (selectedQuickFilter) {
-            DashboardQuickFilter.ALL -> allVolumeSortedPairs.take(dashboardAllLimit)
-            DashboardQuickFilter.STRONG_SIGNAL,
-            DashboardQuickFilter.HOLDING,
-            DashboardQuickFilter.WATCHLIST -> filteredFocusPairs
+        if (selectedQuickFilter == DashboardQuickFilter.ALL && normalizedQuery.isEmpty() && sortField == DashboardSortField.NONE) {
+            matchedPairs.take(dashboardAllLimit)
+        } else {
+            matchedPairs
         }
     }
 
@@ -396,14 +433,101 @@ fun DashboardScreen(
                 }
             )
 
+            // 2b. Ringkasan Performa Paper Trade riil (tap untuk membuka Portofolio)
+            PaperPerformanceStrip(
+                activePaperCount = paperExitSnapshots.size,
+                simulationHistory = simulationHistory,
+                onClick = { viewModel.openPortfolio() }
+            )
+
             // 3. Tab Filter Underline (Semua | Sinyal | Holding | Watchlist)
             QuickFilterChips(
                 selectedFilter = selectedQuickFilter,
                 onSelectFilter = { viewModel.setDashboardQuickFilter(it) }
             )
 
-            // 4. Header Kolom Tabel Harga Bursa (Pair/Vol | Harga Terakhir | 24j %)
-            ExchangeTableHeader()
+            // 3b. Kolom Pencarian Pair Ringkas
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = TvSurface,
+                border = androidx.compose.foundation.BorderStroke(0.8.dp, TvBorder),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .height(38.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = "Cari pair",
+                        tint = TvTextMuted,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = "Cari pair (mis. BTC, SOL, PEPE)...",
+                                color = TvTextMuted,
+                                fontSize = 12.sp,
+                                maxLines = 1
+                            )
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            singleLine = true,
+                            textStyle = TextStyle(
+                                color = TvTextPrimary,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            cursorBrush = SolidColor(TvAccent),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("dashboard_search_input")
+                        )
+                    }
+                    if (searchQuery.isNotEmpty()) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Hapus pencarian",
+                            tint = TvTextSecondary,
+                            modifier = Modifier
+                                .size(16.dp)
+                                .clickable { searchQuery = "" }
+                                .testTag("dashboard_search_clear")
+                        )
+                    }
+                }
+            }
+
+            // 4. Header Kolom Tabel Harga Bursa dengan Sorting (Pair | Harga | 24j %)
+            ExchangeTableHeader(
+                sortField = sortField,
+                sortAscending = sortAscending,
+                onSortClick = { field ->
+                    if (sortField != field) {
+                        sortField = field
+                        sortAscending = (field == DashboardSortField.PAIR)
+                    } else if (field == DashboardSortField.PAIR && sortAscending) {
+                        sortAscending = false
+                    } else if (field != DashboardSortField.PAIR && !sortAscending) {
+                        sortAscending = true
+                    } else {
+                        sortField = DashboardSortField.NONE
+                        sortAscending = false
+                    }
+                }
+            )
 
             // 5. LazyColumn Tabel Harga Bursa (edge-to-edge dengan hairline divider)
             LazyColumn(

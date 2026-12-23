@@ -579,22 +579,11 @@ fun DetailChartScreen(
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
-        }
-
-        // ── Docked Bottom Action Bar ────────────────────────────────────
-        Surface(color = TvSurface, modifier = Modifier.fillMaxWidth()) {
-            Column {
-                HorizontalDivider(color = TvBorder, thickness = 1.dp)
-                DetailBottomActions(
-                    marketDataSource = marketDataSource,
-                    onOpenPortfolio = { viewModel.openPortfolio() },
-                    onOpenExchange = { openExchange(context, marketDataSource) },
-                    modifier = Modifier
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                )
-            }
+            Spacer(
+                Modifier
+                    .height(20.dp)
+                    .navigationBarsPadding()
+            )
         }
 
         if (showLogcatDialog) {

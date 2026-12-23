@@ -243,11 +243,7 @@ val TvBlueSoft: Color @Composable get() = LocalAppColors.current.blueSoft
 val TvAmber: Color @Composable get() = LocalAppColors.current.amber
 val TvOrange: Color @Composable get() = LocalAppColors.current.orange
 val TvAccent: Color
-    @Composable get() = if (LocalAppColors.current.textPrimary == Color(0xFF0F172A) || LocalAppColors.current.background == Color(0xFFF8FAFC)) {
-        Color(0xFFB45309) // Deep Amber legible on Light Mode
-    } else {
-        LocalAppColors.current.amber // Exchange Gold (#F0B90B on default dark)
-    }
+    @Composable get() = LocalAppColors.current.blue
 val TvCyan: Color
     @Composable get() = if (LocalAppColors.current.textPrimary == Color(0xFF0F172A) || LocalAppColors.current.background == Color(0xFFF8FAFC)) {
         Color(0xFF0369A1) // Sky 700 (Deep Cyan / Oceanic Blue) - gelap & terbaca jelas di Light Mode

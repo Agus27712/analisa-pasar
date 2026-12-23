@@ -6393,3 +6393,16 @@ Perombakan lanjutan menindaklanjuti evaluasi instalasi langsung di perangkat HP:
 - **Pengaturan (`SettingsPreferenceWidgets.kt`, `SettingsScreen.kt`, `SettingsCategoryDetailContent.kt`, `TradingModeSettings.kt`, `ThemeAndVisualSettings.kt`, `TradingFeeSettings.kt`, `WatchlistManagerSettings.kt`, `RealBuyModeAndSecurityCard.kt`, `AppMaintenanceCard.kt`, `AiAssistantSettings.kt`):**
   - Menyeragamkan seluruh halaman utama dan sub-halaman menggunakan `SettingsFrameDefaults` (`16.dp` padding layar, `12.dp` sudut kartu, `0.8.dp` hairline border, `14.dp` padding isi, latar seragam `TvCardBackground`). Sakelar utama notifikasi tetap berada di dalam sub-halaman `Notifikasi`.
 - **Versi aplikasi (`app/build.gradle.kts`):** Dinaikkan menjadi `versionName = "3.9.9"` (`versionCode = 97`).
+
+
+## 105. Konsistensi Aksen Tema, Pencarian/Sorting Dashboard, Ringkasan Paper, & Detail Tanpa Bar Bawah (2026-12-22)
+
+- **Aksen Tema Konsisten (`ui/theme/Color.kt`):** `TvAccent` kini mengikuti `LocalAppColors.current.blue` (`AccentColorPreset` yang dipilih owner di Pengaturan), sehingga mengganti warna aksen di Pengaturan langsung menyeragamkan tab aktif, indikator, chip, dan lencana di seluruh aplikasi.
+- **Dashboard (`DashboardScreen.kt`, `FocusCoinCard.kt`, `PaperPerformanceStrip.kt`):**
+  - Menambah **kolom pencarian pair** ringkas (`dashboard_search_input`) yang menyaring di seluruh daftar sebelum paginasi.
+  - Menambah **pengurutan interaktif** pada header tabel (`Pair / Vol`, `Harga`, `24j %`) dengan indikator `▲`/`▼` berwarna `TvAccent`.
+  - Menambah **tekan lama (long-press)** pada baris koin untuk tambah/hapus Favorit lengkap dengan getaran haptik dan notifikasi Toast.
+  - Menambah **strip ringkasan performa paper trade** (`PaperPerformanceStrip`) berbasis data riil (`paperExitSnapshots` + `simulationHistory`, isolasi quote `IDR`/`USDT`, win-rate hanya dihitung bila sampel > 0).
+- **Detail Koin (`DetailChartScreen.kt`, `DetailTopBar.kt`):**
+  - Menghapus bar aksi bawah **Portofolio** dan **Buka Bursa** sehingga ruang tab analisis lebih lega di layar HP.
+  - Perbaikan header Detail sebelumnya: nama pair > 6 huruf dipersingkat (`JEL.../IDR`) agar badge strategi tidak tergencet; kedua kartu status atas di Pengaturan sejajar simetris.
