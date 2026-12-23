@@ -268,7 +268,8 @@ object IndodaxTradeApiV2 {
         val clientOrderId: String = "",
         val executedQty: Double = 0.0,
         val origQty: Double = 0.0,
-        val status: String = ""
+        val status: String = "",
+        val avgPrice: Double = 0.0
     )
 
     suspend fun getAccount(apiKey: String, secretKey: String): Pair<IndodaxBalances?, String> {
@@ -494,6 +495,17 @@ object IndodaxTradeApiV2 {
             val status = json.optString("status", "FILLED").uppercase()
             val executed = json.optString("executedQty", "0").toDoubleOrNull() ?: 0.0
             val orig = json.optString("origQty", decimal(quantity, symbol, false)).toDoubleOrNull() ?: quantity
+            val directAvg = json.optString("avgPrice", "").toDoubleOrNull()
+                ?: json.optString("price", "").toDoubleOrNull()
+                ?: 0.0
+            val cumQuote = json.optString("cummulativeQuoteQty", "").toDoubleOrNull()
+                ?: json.optString("cumulativeQuoteQty", "").toDoubleOrNull()
+                ?: 0.0
+            val resolvedAvgPrice = when {
+                directAvg.isFinite() && directAvg > 0.0 -> directAvg
+                cumQuote.isFinite() && cumQuote > 0.0 && executed > 0.0 -> cumQuote / executed
+                else -> 0.0
+            }
             OrderResult(
                 success = true,
                 message = "Market Order $normalizedSide $formattedSymbol berhasil. Order ID: $orderId ($clientId)",
@@ -501,7 +513,8 @@ object IndodaxTradeApiV2 {
                 clientOrderId = clientId,
                 executedQty = executed,
                 origQty = orig,
-                status = status
+                status = status,
+                avgPrice = resolvedAvgPrice
             )
         } catch (e: Exception) {
             Timber.e(e, "Gagal parse market order response")

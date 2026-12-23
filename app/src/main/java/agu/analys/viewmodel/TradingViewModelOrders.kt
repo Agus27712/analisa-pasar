@@ -250,9 +250,18 @@ fun TradingViewModel.getHoldingStatus(pair: TradingPair, forceIsReal: Boolean? =
 }
 
 fun TradingViewModel.updateRealAvgBuyPrice(coin: String, newAvgPrice: Double, totalInvested: Double? = null) {
+    val activeEx = prefs.marketDataSource.name
     realCoordinator.updateAvgBuyPrice(coin, newAvgPrice)
     val base = baseFromSymbolOrPair(coin)
-    val symbol = "${base.uppercase()}IDR"
+    val normCoin = coin.trim().uppercase().replace("_", "")
+    val symbol = if (normCoin.endsWith("USDT") || normCoin.endsWith("IDR")) {
+        normCoin
+    } else {
+        val defaultQuote = if (activeEx.equals("TOKOCRYPTO", ignoreCase = true) &&
+            _selectedPair.value.quoteAsset.equals("USDT", ignoreCase = true)
+        ) "USDT" else "IDR"
+        "${base.uppercase()}$defaultQuote"
+    }
     val balances = realCoordinator.realIndodaxBalance.value
     val qty = balances[base.lowercase()] ?: balances[base.uppercase()] ?: 0.0
     val cost = totalInvested ?: if (qty > 0.0) newAvgPrice * qty else newAvgPrice
@@ -263,9 +272,10 @@ fun TradingViewModel.updateRealAvgBuyPrice(coin: String, newAvgPrice: Double, to
         invested = cost,
         entry = newAvgPrice,
         quantity = finalQty,
-        isReal = true
+        isReal = true,
+        exchange = activeEx
     )
-    positionCoordinator.refreshPosition(symbol)
+    positionCoordinator.refreshPosition(symbol, exchange = activeEx)
     recalculateDashboardBadges()
     updateForegroundServiceState()
 }
@@ -294,14 +304,15 @@ fun TradingViewModel.setTrailingStop(
 ) {
     val symbol = pairSymbol
     val isReal = isRealBuyMode.value
+    val activeEx = prefs.marketDataSource.name
     val tick = if (currentTick.value?.symbol?.equals(symbol, ignoreCase = true) == true) {
         currentTick.value
     } else {
-        marketDataCoordinator.dashboardTicks.value[symbol] ?: marketDataCoordinator.dashboardTicks.value[TradingPair.fromCustomSymbol(symbol).symbol]
+        marketDataCoordinator.dashboardTicks.value[symbol] ?: marketDataCoordinator.dashboardTicks.value[TradingPair.fromCustomSymbol(symbol, activeEx).symbol]
     }
-    var pos = positionStore.get(symbol, isReal)
+    var pos = positionStore.get(symbol, isReal, exchange = activeEx)
     val currentP = tick?.price?.takeIf { it > 0.0 } ?: (if (pos.peakPrice > 0.0) pos.peakPrice else pos.entryPrice)
-    val pair = TradingPair.fromCustomSymbol(symbol)
+    val pair = TradingPair.fromCustomSymbol(symbol, activeEx)
     val baseKey = pair.baseAsset.uppercase()
     val baseLower = baseKey.lowercase()
 
@@ -318,15 +329,15 @@ fun TradingViewModel.setTrailingStop(
                         ?: realCoordinator.realAvgBuyPrices.value[baseLower]
                         ?: realCoordinator.realAvgBuyPrices.value[baseKey]
                         ?: currentP)
-                positionStore.setHolding(symbol, invested = realQty * entryP, entry = entryP, quantity = realQty, isReal = true)
-                pos = positionStore.get(symbol, isReal = true)
+                positionStore.setHolding(symbol, invested = realQty * entryP, entry = entryP, quantity = realQty, isReal = true, exchange = activeEx)
+                pos = positionStore.get(symbol, isReal = true, exchange = activeEx)
             }
         } else {
-            val simCoin = simCoordinator.wallet.value.getTotalCoin(baseKey)
+            val simCoin = simCoordinator.getWallet(activeEx).getTotalCoin(baseKey)
             if (simCoin > 0.0 && (!pos.isHolding || pos.quantity <= 0.0)) {
                 val entryP = if (pos.entryPrice > 0.0) pos.entryPrice else currentP
-                positionStore.setHolding(symbol, invested = simCoin * entryP, entry = entryP, quantity = simCoin, isReal = false)
-                pos = positionStore.get(symbol, isReal = false)
+                positionStore.setHolding(symbol, invested = simCoin * entryP, entry = entryP, quantity = simCoin, isReal = false, exchange = activeEx)
+                pos = positionStore.get(symbol, isReal = false, exchange = activeEx)
             }
         }
     }
@@ -338,7 +349,8 @@ fun TradingViewModel.setTrailingStop(
         refPrice = currentP,
         isTieredEnabled = isTieredEnabled,
         customTiersJson = customTiersJson,
-        isReal = isReal
+        isReal = isReal,
+        exchange = activeEx
     )
     if (enabled) {
         startTrailingPolling()
@@ -377,7 +389,8 @@ fun TradingViewModel.setAutoSellParams(
     onResult: (Boolean, String) -> Unit = { _, _ -> }
 ) {
     val symbol = pairSymbol
-    positionCoordinator.setAutoSell(symbol, enabled, tp1Price, tp1Percent, tp2Price, tp2Percent, isReal = isRealBuyMode.value)
+    val activeEx = prefs.marketDataSource.name
+    positionCoordinator.setAutoSell(symbol, enabled, tp1Price, tp1Percent, tp2Price, tp2Percent, isReal = isRealBuyMode.value, exchange = activeEx)
     onResult(true, if (enabled) "Target TP1 & TP2 tersimpan ke evaluator sinyal." else "Target TP dinonaktifkan.")
 }
 

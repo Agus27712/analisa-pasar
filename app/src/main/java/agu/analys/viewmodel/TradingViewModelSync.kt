@@ -360,17 +360,27 @@ fun TradingViewModel.syncSimulationTradeToPositionStore(order: SimulationOrder) 
             tp1 = engineSignal.targetPrice1,
             tp2 = engineSignal.targetPrice2
         )
-        val armed = armPaperExitEngine(
-            symbol = symbol,
-            exchange = currentEx,
-            entryPrice = effectiveEntry,
-            stopLoss = armParams.stopLoss,
-            tp1 = armParams.tp1,
-            tp2 = armParams.tp2,
-            atrPct = atrPct,
-            force = isDca
-        )
-        if (isDca) {
+        val shouldArmPaperExit = strategyMode.value == agu.analys.config.StrategyMode.SCALPING ||
+            PaperAutoTradeRuntime.machineFor(currentEx, symbol) != null
+        val armed = if (shouldArmPaperExit) {
+            armPaperExitEngine(
+                symbol = symbol,
+                exchange = currentEx,
+                entryPrice = effectiveEntry,
+                stopLoss = armParams.stopLoss,
+                tp1 = armParams.tp1,
+                tp2 = armParams.tp2,
+                atrPct = atrPct,
+                force = isDca
+            )
+        } else {
+            agu.analys.util.AppLogManager.service(
+                "PaperAutoExit",
+                "⏭️ [$symbol] Mode ${strategyMode.value.name}: mesin exit scalping tidak dipasang pada beli manual."
+            )
+            false
+        }
+        if (isDca && shouldArmPaperExit) {
             agu.analys.util.AppLogManager.service(
                 "PaperAutoExit",
                 if (armed) {

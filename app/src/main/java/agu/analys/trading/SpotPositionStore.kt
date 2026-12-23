@@ -223,16 +223,20 @@ class SpotPositionStore(context: Context) {
         val exKey = buildKey(symbol, isReal, exchange)
         val legacyKey = if (isReal) "real_${norm}" else "sim_${norm}"
         
-        // Cek storage ber-prefix exchange (${ex}_sim_ / ${ex}_real_) terlebih dahulu
+        val isToko = exchange.trim().equals("TOKOCRYPTO", ignoreCase = true)
+        // Cek storage ber-prefix exchange (${ex}_sim_ / ${ex}_real_) terlebih dahulu.
+        // Fallback legacy tanpa nama bursa hanya diizinkan untuk TOKOCRYPTO agar posisi
+        // Tokocrypto lama tidak bocor ke Indodax pada pair yang sama (BTCIDR/ETHIDR/XAUTIDR).
         val key = when {
             prefs.contains("${exKey}_state") -> exKey
-            prefs.contains("${legacyKey}_state") -> legacyKey
-            else -> {
+            isToko && prefs.contains("${legacyKey}_state") -> legacyKey
+            isToko -> {
                 // Fallback backward compatibility ke legacy key tanpa prefix jika flag is_real cocok
                 val legacyHasState = prefs.contains("${norm}_state")
                 val legacyIsReal = getSafeBoolean("${norm}_is_real", false)
                 if (legacyHasState && legacyIsReal == isReal) norm else exKey
             }
+            else -> exKey
         }
 
         val state = getSafeString("${key}_state")

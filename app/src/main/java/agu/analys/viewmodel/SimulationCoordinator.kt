@@ -32,6 +32,8 @@ class SimulationCoordinator(
     private val _lastFilledOrder = MutableStateFlow<SimulationOrder?>(null)
     val lastFilledOrder: StateFlow<SimulationOrder?> = _lastFilledOrder.asStateFlow()
 
+    fun getWallet(exchange: String): SimulationWallet = store.getWallet(exchange)
+
     fun refresh() {
         val ex = currentEx
         _wallet.value = store.getWallet(ex)
@@ -89,9 +91,11 @@ class SimulationCoordinator(
         trailingPercent: Double? = null,
         trailingPeakPrice: Double? = null,
         trailingLockPrice: Double? = null,
-        signalSnapshot: TradeSignalSnapshot? = null
+        signalSnapshot: TradeSignalSnapshot? = null,
+        exchange: String = currentEx
     ): SimulationOrderResult {
         val execPrice = if (currentPrice > 0.0) currentPrice else price
+        val targetExchange = exchange.ifBlank { currentEx }
         val result = store.placeOrder(
             symbol = pair.symbol,
             baseAsset = pair.baseAsset,
@@ -102,7 +106,7 @@ class SimulationCoordinator(
             stopPrice = stopPrice,
             quantity = quantity,
             currentMarketPrice = execPrice,
-            exchange = currentEx
+            exchange = targetExchange
         )
         refresh()
         // P2.2 Lifecycle

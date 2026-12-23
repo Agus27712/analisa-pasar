@@ -83,12 +83,19 @@ object SimulationOrderEngine {
         newCoinBalances[baseKey] = newTotalCoin
         val newAvgMap = wallet.avgBuyPrices.toMutableMap().apply { put(baseKey, newAvgPrice) }
         val newQuoteMap = wallet.coinQuoteAssets.toMutableMap().apply { put(baseKey, quote.uppercase()) }
+        val prevBuyFeeRate = if (prevQuote.equals(quote, true)) (wallet.coinBuyFeeRates[baseKey] ?: feeRate) else feeRate
+        val prevCost = currentCoin * currentAvg
+        val newBuyFeeRate = if (prevCost + totalQuote > 0.0) {
+            ((prevCost * prevBuyFeeRate) + (totalQuote * feeRate)) / (prevCost + totalQuote)
+        } else feeRate
+        val newBuyFeeMap = wallet.coinBuyFeeRates.toMutableMap().apply { put(baseKey, newBuyFeeRate) }
 
         val updatedWallet = withQuoteBalance(
             wallet.copy(
                 coinBalances = newCoinBalances,
                 avgBuyPrices = newAvgMap,
-                coinQuoteAssets = newQuoteMap
+                coinQuoteAssets = newQuoteMap,
+                coinBuyFeeRates = newBuyFeeMap
             ),
             quote,
             (wallet.getTotalQuote(quote) - requiredQuote).coerceAtLeast(0.0)
@@ -168,15 +175,19 @@ object SimulationOrderEngine {
         val netQuote = (totalQuote - feeQuote).coerceAtLeast(0.0)
         val prevQuote = wallet.quoteForCoin(baseKey)
         val avgBuy = if (prevQuote.equals(quote, true)) (wallet.avgBuyPrices[baseKey] ?: execPrice) else execPrice
-        // Harga pokok mencakup biaya beli yang dulu dibayar, supaya PnL bersih = hasil jual −
-        // (modal + biaya beli) − biaya jual. Tanpa ini PnL terlalu optimistis sebesar biaya beli.
-        val costBasis = actualQty * avgBuy * (1.0 + buyFeeRate)
+        val effectiveBuyFeeRate = if (prevQuote.equals(quote, true)) {
+            wallet.coinBuyFeeRates[baseKey] ?: buyFeeRate
+        } else buyFeeRate
+        // Harga pokok mencakup biaya beli yang dulu dibayar (aktual jika tercatat), supaya PnL
+        // bersih = hasil jual − (modal + biaya beli) − biaya jual.
+        val costBasis = actualQty * avgBuy * (1.0 + effectiveBuyFeeRate)
         val pnlQuote = totalQuote - costBasis - feeQuote
         val pnlPercent = if (costBasis > 0.0) (pnlQuote / costBasis) * 100.0 else 0.0
 
         val newCoinBalances = wallet.coinBalances.toMutableMap()
         val newAvgMap = wallet.avgBuyPrices.toMutableMap()
         val newQuoteMap = wallet.coinQuoteAssets.toMutableMap()
+        val newBuyFeeMap = wallet.coinBuyFeeRates.toMutableMap()
         val remaining = (newCoinBalances[baseKey] ?: 0.0) - actualQty
         // Full close jika sisa dust (absolut atau relatif)
         val isDustRemaining = remaining <= 0.00000001 ||
@@ -185,6 +196,7 @@ object SimulationOrderEngine {
             newCoinBalances.remove(baseKey)
             newAvgMap.remove(baseKey)
             newQuoteMap.remove(baseKey)
+            newBuyFeeMap.remove(baseKey)
         } else {
             newCoinBalances[baseKey] = remaining
         }
@@ -193,7 +205,8 @@ object SimulationOrderEngine {
             wallet.copy(
                 coinBalances = newCoinBalances,
                 avgBuyPrices = newAvgMap,
-                coinQuoteAssets = newQuoteMap
+                coinQuoteAssets = newQuoteMap,
+                coinBuyFeeRates = newBuyFeeMap
             ),
             quote,
             wallet.getTotalQuote(quote) + netQuote

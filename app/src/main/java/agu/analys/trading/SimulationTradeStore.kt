@@ -41,10 +41,14 @@ class SimulationTradeStore(context: Context) {
     private fun getOrdersKey(exchange: String): String = "${exchange.trim().lowercase()}_sim_open_orders"
     private fun getHistoryKey(exchange: String): String = "${exchange.trim().lowercase()}_sim_trade_history"
 
+    private fun isLegacyFallbackExchange(exchange: String): Boolean =
+        exchange.trim().equals("TOKOCRYPTO", ignoreCase = true)
+
     @Synchronized
     fun getWallet(exchange: String = "TOKOCRYPTO"): SimulationWallet {
         val exKey = getWalletKey(exchange)
-        val raw = prefs.getString(exKey, null) ?: prefs.getString("sim_wallet", null)
+        val raw = prefs.getString(exKey, null)
+            ?: if (isLegacyFallbackExchange(exchange)) prefs.getString("sim_wallet", null) else null
         return SimulationTradeJson.walletFromJson(raw)
     }
 
@@ -231,7 +235,9 @@ class SimulationTradeStore(context: Context) {
     @Synchronized
     fun getOpenOrders(exchange: String = "TOKOCRYPTO", symbolFilter: String? = null): List<SimulationOrder> {
         val exKey = getOrdersKey(exchange)
-        val raw = prefs.getString(exKey, null) ?: prefs.getString("sim_open_orders", null) ?: return emptyList()
+        val raw = prefs.getString(exKey, null)
+            ?: if (isLegacyFallbackExchange(exchange)) prefs.getString("sim_open_orders", null) else null
+        if (raw == null) return emptyList()
         return try {
             val array = JSONArray(raw)
             val list = mutableListOf<SimulationOrder>()
@@ -268,7 +274,9 @@ class SimulationTradeStore(context: Context) {
     @Synchronized
     fun getTradeHistory(exchange: String = "TOKOCRYPTO", symbolFilter: String? = null): List<SimulationTradeHistoryItem> {
         val exKey = getHistoryKey(exchange)
-        val raw = prefs.getString(exKey, null) ?: prefs.getString("sim_trade_history", null) ?: return emptyList()
+        val raw = prefs.getString(exKey, null)
+            ?: if (isLegacyFallbackExchange(exchange)) prefs.getString("sim_trade_history", null) else null
+        if (raw == null) return emptyList()
         return try {
             val array = JSONArray(raw)
             val list = mutableListOf<SimulationTradeHistoryItem>()
@@ -702,6 +710,12 @@ class SimulationTradeStore(context: Context) {
                     newCoinBalances[baseKey] = newTotalCoin
                     val newAvgMap = wallet.avgBuyPrices.toMutableMap().apply { put(baseKey, newAvgPrice) }
                     val newQuoteMap = wallet.coinQuoteAssets.toMutableMap().apply { put(baseKey, orderQuote.uppercase()) }
+                    val prevBuyFeeRate = if (prevQuote.equals(orderQuote, true)) (wallet.coinBuyFeeRates[baseKey] ?: feeRate) else feeRate
+                    val prevCost = currentCoin * currentAvg
+                    val newBuyFeeRate = if (prevCost + totalQuoteVal > 0.0) {
+                        ((prevCost * prevBuyFeeRate) + (totalQuoteVal * feeRate)) / (prevCost + totalQuoteVal)
+                    } else feeRate
+                    val newBuyFeeMap = wallet.coinBuyFeeRates.toMutableMap().apply { put(baseKey, newBuyFeeRate) }
 
                     wallet = if (isUsdtOrder) {
                         wallet.copy(
@@ -709,7 +723,8 @@ class SimulationTradeStore(context: Context) {
                             lockedUsdt = newLocked,
                             coinBalances = newCoinBalances,
                             avgBuyPrices = newAvgMap,
-                            coinQuoteAssets = newQuoteMap
+                            coinQuoteAssets = newQuoteMap,
+                            coinBuyFeeRates = newBuyFeeMap
                         )
                     } else {
                         wallet.copy(
@@ -717,7 +732,8 @@ class SimulationTradeStore(context: Context) {
                             lockedIdr = newLocked,
                             coinBalances = newCoinBalances,
                             avgBuyPrices = newAvgMap,
-                            coinQuoteAssets = newQuoteMap
+                            coinQuoteAssets = newQuoteMap,
+                            coinBuyFeeRates = newBuyFeeMap
                         )
                     }
 
@@ -745,6 +761,7 @@ class SimulationTradeStore(context: Context) {
                     val newCoinBalances = wallet.coinBalances.toMutableMap()
                     val newAvgMap = wallet.avgBuyPrices.toMutableMap()
                     val newQuoteMap = wallet.coinQuoteAssets.toMutableMap()
+                    val newBuyFeeMap = wallet.coinBuyFeeRates.toMutableMap()
                     val curCoin = newCoinBalances[baseKey] ?: 0.0
                     val sellQty = when {
                         order.quantity <= 0.0 -> 0.0
@@ -760,6 +777,7 @@ class SimulationTradeStore(context: Context) {
                         newCoinBalances.remove(baseKey)
                         newAvgMap.remove(baseKey)
                         newQuoteMap.remove(baseKey)
+                        newBuyFeeMap.remove(baseKey)
                     } else {
                         newCoinBalances[baseKey] = remCoin
                     }
@@ -768,8 +786,12 @@ class SimulationTradeStore(context: Context) {
                     val fillFee = fillTotal * feeRate
                     val prevQuote = wallet.quoteForCoin(baseKey)
                     val avgBuy = if (prevQuote.equals(orderQuote, true)) (wallet.avgBuyPrices[baseKey] ?: execPrice) else execPrice
-                    // Harga pokok termasuk biaya beli (maker) supaya PnL bersih menghitung KEDUA sisi biaya.
-                    val costBasis = sellQty * avgBuy * (1.0 + buyRate(exchange, orderQuote, useMaker = true))
+                    // Harga pokok memakai biaya beli aktual bila tercatat; fallback taker (konservatif)
+                    // bila posisi berasal dari data lama tanpa `coinBuyFeeRates`.
+                    val effectiveBuyFeeRate = if (prevQuote.equals(orderQuote, true)) {
+                        wallet.coinBuyFeeRates[baseKey] ?: buyRate(exchange, orderQuote, useMaker = false)
+                    } else buyRate(exchange, orderQuote, useMaker = false)
+                    val costBasis = sellQty * avgBuy * (1.0 + effectiveBuyFeeRate)
                     val netQuote = (fillTotal - fillFee).coerceAtLeast(0.0)
                     val pnlQuote = fillTotal - costBasis - fillFee
                     val pnlPercent = if (costBasis > 0.0) (pnlQuote / costBasis) * 100.0 else 0.0
@@ -780,6 +802,7 @@ class SimulationTradeStore(context: Context) {
                             coinBalances = newCoinBalances,
                             avgBuyPrices = newAvgMap,
                             coinQuoteAssets = newQuoteMap,
+                            coinBuyFeeRates = newBuyFeeMap,
                             lockedCoinBalances = lockedMap
                         )
                     } else {
@@ -788,6 +811,7 @@ class SimulationTradeStore(context: Context) {
                             coinBalances = newCoinBalances,
                             avgBuyPrices = newAvgMap,
                             coinQuoteAssets = newQuoteMap,
+                            coinBuyFeeRates = newBuyFeeMap,
                             lockedCoinBalances = lockedMap
                         )
                     }

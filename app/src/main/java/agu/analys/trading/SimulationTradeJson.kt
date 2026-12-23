@@ -145,6 +145,10 @@ object SimulationTradeJson {
         wallet.coinQuoteAssets.forEach { (k, v) -> if (v.isNotBlank()) quoteObj.put(k.uppercase(), v.uppercase()) }
         json.put("coinQuoteAssets", quoteObj)
 
+        val buyFeeObj = JSONObject()
+        wallet.coinBuyFeeRates.forEach { (k, v) -> if (v.isFinite() && v >= 0.0) buyFeeObj.put(k.uppercase(), v) }
+        json.put("coinBuyFeeRates", buyFeeObj)
+
         return json
     }
 
@@ -182,6 +186,13 @@ object SimulationTradeJson {
                 if (v.isNotBlank()) quoteMap[k.uppercase()] = v.uppercase()
             }
 
+            val buyFeeObj = json.optJSONObject("coinBuyFeeRates")
+            val buyFeeMap = mutableMapOf<String, Double>()
+            buyFeeObj?.keys()?.forEach { k ->
+                val v = buyFeeObj.optDouble(k, Double.NaN)
+                if (v.isFinite() && v >= 0.0) buyFeeMap[k.uppercase()] = v
+            }
+
             SimulationWallet(
                 idrBalance = idr,
                 lockedIdr = lockedIdr,
@@ -190,7 +201,8 @@ object SimulationTradeJson {
                 coinBalances = coinMap,
                 lockedCoinBalances = lockedCoinMap,
                 avgBuyPrices = avgBuyMap,
-                coinQuoteAssets = quoteMap
+                coinQuoteAssets = quoteMap,
+                coinBuyFeeRates = buyFeeMap
             )
         } catch (_: Exception) {
             SimulationWallet()

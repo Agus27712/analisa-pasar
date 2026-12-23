@@ -336,7 +336,7 @@ fun TradingViewModel.armPaperExitEngine(
     if (!force && PaperAutoTradeRuntime.machineFor(exchangeKey, pair.symbol) != null) return true
 
     val runtime = prefs.scalpingRuntimeConfig
-    val fees = prefs.feeConfigFor(pair.symbol)
+    val fees = prefs.feeConfigFor(pair.symbol, exchangeKey)
 
     // S3 + P2 — SL keras. SL sinyal dipakai HANYA bila sudah memenuhi lantai friksi; bila lebih
     // rapat (mis. sinyal SWING/INTRADAY yang SL-nya 1,5–2,8%), SL **dilebarkan** ke lantai.
@@ -540,7 +540,7 @@ fun TradingViewModel.tryPaperAutoBuy(transition: SignalTransition, exchange: Str
     // dipotong — persis kelas bug yang membuat auto-buy selalu ditolak.
     val quoteIsUsdt = PriceFormatter.isUsdtQuote(pair.quoteAsset)
     val usdtIdrRate = ExchangeRateManager.currentRate()
-    val fees = prefs.feeConfigFor(pair.symbol)
+    val fees = prefs.feeConfigFor(pair.symbol, exchange)
     val runtimeConfig = prefs.scalpingRuntimeConfig
 
     // Sizing dan mesin exit wajib memakai SL yang sama. Mode RISK_BASED dulu menghitung jarak
@@ -1026,7 +1026,7 @@ fun TradingViewModel.rehydratePaperAutoExit(): Int {
 
         val pair = TradingPair.fromCustomSymbol(raw = raw, exchange = exchange)
         val pos = positionStore.get(pair.symbol, isReal = false, exchange = exchange)
-        val fees = prefs.feeConfigFor(pair.symbol)
+        val fees = prefs.feeConfigFor(pair.symbol, exchange)
 
         val action = PaperRehydrate.decide(
             entry = pos.entryPrice,
@@ -1088,7 +1088,7 @@ fun TradingViewModel.rehydratePaperAutoExit(): Int {
                 // lebar antara SL tersimpan dan lantai friksi. Bila lantai friksi nonaktif dan SL
                 // tersimpan tidak valid, auto-sell sengaja **dibiarkan mati** — posisi tanpa stop jauh
                 // lebih baik daripada penjualan pasar yang salah label.
-                val posFees = prefs.feeConfigFor(pair.symbol)
+                val posFees = prefs.feeConfigFor(pair.symbol, exchange)
                 val resolvedHandBack = PaperStopResolver.resolve(
                     signalSl = pos.stopLossPrice,
                     entry = pos.entryPrice,
@@ -1219,7 +1219,7 @@ fun TradingViewModel.handBackAllPaperEnginesToLegacy(): Int {
             continue
         }
 
-        val fees = prefs.feeConfigFor(pair.symbol)
+        val fees = prefs.feeConfigFor(pair.symbol, exchange)
         val stop = PaperHandBackResolver.resolveStopLoss(
             entryPrice = pos.entryPrice,
             storedSl = pos.stopLossPrice,

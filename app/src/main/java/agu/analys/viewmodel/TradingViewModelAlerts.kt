@@ -369,7 +369,7 @@ fun TradingViewModel.executeAutoSellOrder(
         }
     } else {
         val pair = TradingPair.fromCustomSymbol(raw = symbol, exchange = exchange)
-        val simBal = simCoordinator.wallet.value.getAvailableCoin(pair.baseAsset)
+        val simBal = simCoordinator.getWallet(exchange).getAvailableCoin(pair.baseAsset)
         // Jual **hanya** quantity posisi ini, tidak pernah seluruh saldo base. Untuk exit penuh,
         // `quantity` adalah `heldQty`; memakai `simBal` bisa menjual koin lain di akun simulasi.
         val finalSellQty = quantity.coerceAtMost(simBal)
@@ -390,7 +390,8 @@ fun TradingViewModel.executeAutoSellOrder(
             type = SimulationOrderType.MARKET,
             price = price,
             stopPrice = 0.0,
-            quantity = finalSellQty
+            quantity = finalSellQty,
+            exchange = exchange
         )
         val success = res is SimulationOrderResult.Success
         val msg = when (res) {
@@ -399,9 +400,9 @@ fun TradingViewModel.executeAutoSellOrder(
         }
         if (success) {
             if (!isPartial) {
-                positionCoordinator.setOwnership(symbol, false, price, isReal = false)
+                positionCoordinator.setOwnership(symbol, false, price, isReal = false, exchange = exchange)
             } else {
-                positionCoordinator.refreshPosition(symbol)
+                positionCoordinator.refreshPosition(symbol, exchange = exchange)
             }
         } else {
             // Kegagalan harus terlihat oleh pemanggil (`finalizePaperExit` tidak boleh menghapus

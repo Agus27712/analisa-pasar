@@ -51,10 +51,10 @@ class PositionCoordinator(
         onPositionChanged()
     }
 
-    fun refreshPosition(symbol: String = currentSelectedSymbol) {
+    fun refreshPosition(symbol: String = currentSelectedSymbol, exchange: String = exchangeProvider()) {
         val target = if (symbol.isNotBlank()) symbol else currentSelectedSymbol
         val isReal = isRealProvider()
-        val currentEx = exchangeProvider()
+        val currentEx = exchange.ifBlank { exchangeProvider() }
         if (target.isNotBlank()) {
             if (currentSelectedSymbol.isBlank() || isSameSymbol(target, currentSelectedSymbol)) {
                 _spotPosition.value = positionStore.get(target, isReal, exchange = currentEx)
@@ -72,15 +72,23 @@ class PositionCoordinator(
         }
     }
 
-    fun setOwnership(symbol: String, owned: Boolean, entryPrice: Double = 0.0, quantity: Double = 0.0, invested: Double = 0.0, isReal: Boolean = isRealProvider()) {
-        val currentEx = exchangeProvider()
+    fun setOwnership(
+        symbol: String,
+        owned: Boolean,
+        entryPrice: Double = 0.0,
+        quantity: Double = 0.0,
+        invested: Double = 0.0,
+        isReal: Boolean = isRealProvider(),
+        exchange: String = exchangeProvider()
+    ) {
+        val currentEx = exchange.ifBlank { exchangeProvider() }
         if (owned) {
             positionStore.markBought(symbol, entryPrice, invested, quantity, isReal, exchange = currentEx)
         } else {
-            markSoldAndClear(symbol, isReal)
+            markSoldAndClear(symbol, isReal, exchange = currentEx)
             return
         }
-        refreshPosition(symbol)
+        refreshPosition(symbol, exchange = currentEx)
     }
 
     /**
@@ -89,11 +97,15 @@ class PositionCoordinator(
      * - reset lifecycle sell signal (agar hilang dari Ready-to-Sell / Trailing badge)
      * - bump positionVersion agar holdingStatuses & UI recompose
      */
-    fun markSoldAndClear(symbol: String, isReal: Boolean = isRealProvider()) {
-        val currentEx = exchangeProvider()
+    fun markSoldAndClear(
+        symbol: String,
+        isReal: Boolean = isRealProvider(),
+        exchange: String = exchangeProvider()
+    ) {
+        val currentEx = exchange.ifBlank { exchangeProvider() }
         positionStore.markSold(symbol, isReal, exchange = currentEx)
         agu.analys.engine.sell.SellSignalLifecycleManager.reset(symbol, isReal, exchange = currentEx)
-        refreshPosition(symbol)
+        refreshPosition(symbol, exchange = currentEx)
     }
 
     fun setManualEntry(symbol: String, price: Double, amount: Double, isReal: Boolean = isRealProvider()) {
@@ -109,11 +121,12 @@ class PositionCoordinator(
         refPrice: Double,
         isTieredEnabled: Boolean = true,
         customTiersJson: String? = null,
-        isReal: Boolean = isRealProvider()
+        isReal: Boolean = isRealProvider(),
+        exchange: String = exchangeProvider()
     ) {
-        val currentEx = exchangeProvider()
+        val currentEx = exchange.ifBlank { exchangeProvider() }
         positionStore.setTrailingStop(symbol, enabled, pct, refPrice, isTieredEnabled, customTiersJson, isReal, exchange = currentEx)
-        refreshPosition(symbol)
+        refreshPosition(symbol, exchange = currentEx)
     }
 
     fun setTrailingOrderIdAndUpdateTime(symbol: String, orderId: String?, updateTime: Long, isReal: Boolean = isRealProvider()) {
@@ -122,10 +135,19 @@ class PositionCoordinator(
         refreshPosition(symbol)
     }
 
-    fun setAutoSell(symbol: String, enabled: Boolean, tp1: Double, tp1P: Double, tp2: Double, tp2P: Double, isReal: Boolean = isRealProvider()) {
-        val currentEx = exchangeProvider()
+    fun setAutoSell(
+        symbol: String,
+        enabled: Boolean,
+        tp1: Double,
+        tp1P: Double,
+        tp2: Double,
+        tp2P: Double,
+        isReal: Boolean = isRealProvider(),
+        exchange: String = exchangeProvider()
+    ) {
+        val currentEx = exchange.ifBlank { exchangeProvider() }
         positionStore.setAutoSellParams(symbol, enabled, tp1, tp1P, tp2, tp2P, isReal, exchange = currentEx)
-        refreshPosition(symbol)
+        refreshPosition(symbol, exchange = currentEx)
     }
 
     fun resetTrailing(symbol: String, isReal: Boolean = isRealProvider()) {

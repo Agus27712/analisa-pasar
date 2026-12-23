@@ -612,13 +612,16 @@ class GeminiAutoTradeCoordinator(
                 exchange = exchange
             )
             if (success) {
+                val fill = realCoordinator.lastRealFillFor(sym, "buy")
+                val fillPrice = fill?.requestedPrice?.takeIf { it.isFinite() && it > 0.0 } ?: currentPrice
+                val fillQty = fill?.executedQty?.takeIf { it.isFinite() && it > 0.0 } ?: validation.orderQuantity
                 val pos = positionStore.get(sym, isReal = true, exchange = exchange)
                 if (!pos.isHolding) {
                     positionStore.markBought(
                         symbol = sym,
-                        entryPrice = currentPrice,
-                        invested = validation.orderNotionalQuote,
-                        quantity = validation.orderQuantity,
+                        entryPrice = fillPrice,
+                        invested = fillPrice * fillQty,
+                        quantity = fillQty,
                         isReal = true,
                         exchange = exchange
                     )
@@ -635,7 +638,11 @@ class GeminiAutoTradeCoordinator(
                     stopLossPrice = validation.stopLossPrice
                 )
                 refreshPositionsCallback(sym)
-                AppLogManager.trade("GeminiRealBuy", "🤖 [REAL TAKER BUY] $sym: $msg")
+                AppLogManager.trade(
+                    "GeminiRealBuy",
+                    "🤖 [REAL TAKER BUY] $sym @ $fillPrice (qty $fillQty): $msg — " +
+                        "catatan: auto-sell bursa dimatikan, pastikan pemantauan Gemini tetap aktif."
+                )
             } else {
                 AppLogManager.trade("GeminiRealBuyFail", "⚠️ [REAL TAKER BUY GAGAL] $sym: $msg")
             }

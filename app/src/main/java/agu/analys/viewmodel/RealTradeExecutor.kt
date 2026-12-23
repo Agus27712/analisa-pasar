@@ -1,5 +1,6 @@
 package agu.analys.viewmodel
 
+import agu.analys.config.FeeSchedule
 import agu.analys.config.MarketDataSource
 import agu.analys.database.AppDatabase
 import agu.analys.model.TokocryptoOrderRequest
@@ -403,8 +404,10 @@ class RealTradeExecutor(
                 prefs.rememberHistoryBase(base)
 
                 var finalExecutedQty = quantity
+                val effectiveFillPrice = buyResult.avgPrice.takeIf { it.isFinite() && it > 0.0 } ?: execPrice
+                val isMakerOrder = sentOrderType.equals("LIMIT", ignoreCase = true)
 
-                if (isBuy && autoLimitSellPrice1 > price) {
+                if (isBuy && autoLimitSellPrice1 > execPrice) {
                     val executedQty = if (buyResult.executedQty > MIN_EXECUTED_QTY && buyResult.status == "FILLED") {
                         buyResult.executedQty
                     } else {
@@ -492,7 +495,7 @@ class RealTradeExecutor(
                     onStatusUpdate("BUY + TP: $finalMsg")
                     agu.analys.util.AppLogManager.trade("RealOrderFilled", "✅ [$sourceLabel REAL FILLED] $pair: Qty $finalExecutedQty @ $priceFmt. Auto Sell: $finalMsg")
                     recordFill(pair, type, buyResult.orderId, buyResult.clientOrderId.ifBlank { clientOrderId },
-                        execPrice, quantity, executedQty,
+                        effectiveFillPrice, quantity, executedQty,
                         if (executedQty < quantity * 0.99) "PARTIALLY_FILLED" else "FILLED", sentOrderType)
                     withContext(Dispatchers.Main) {
                         onResult(true, "BUY berhasil!\nAuto Sell: $finalMsg")
@@ -517,6 +520,8 @@ class RealTradeExecutor(
                             return@launch
                         }
                         finalExecutedQty = filledQty
+                    } else {
+                        finalExecutedQty = buyResult.executedQty.takeIf { it > MIN_EXECUTED_QTY } ?: quantity
                     }
                     onStatusUpdate(buyResult.message)
                     recordFill(
@@ -524,12 +529,11 @@ class RealTradeExecutor(
                         type = type,
                         orderId = buyResult.orderId,
                         clientOrderId = buyResult.clientOrderId.ifBlank { clientOrderId },
-                        requestedPrice = execPrice,
+                        requestedPrice = effectiveFillPrice,
                         requestedQty = quantity,
                         // Untuk BUY sudah dipastikan nyata via waitForBuyFill; untuk SELL
                         // pakai hasil bursa bila tersedia, bukan `quantity` apa adanya.
-                        executedQty = if (isBuy) finalExecutedQty
-                            else buyResult.executedQty.takeIf { it > MIN_EXECUTED_QTY } ?: quantity,
+                        executedQty = finalExecutedQty,
                         status = buyResult.status.ifBlank { "FILLED" },
                         orderType = sentOrderType
                     )
@@ -539,7 +543,8 @@ class RealTradeExecutor(
                     }
                 }
 
-                // Update saldo lokal
+                // Update saldo lokal (sertakan fee aktual pada kas kuotasi; avg-buy tetap bruto
+                // karena RealTradePnlResolver sudah memperhitungkan fee beli + slippage).
                 runCatching {
                     val cachedBalances = prefs.getSavedRealBalance(exchangeName).toMutableMap()
                     val quoteLower = if (quote == "usdt") "usdt" else "idr"
@@ -549,7 +554,8 @@ class RealTradeExecutor(
                     val baseUpper = base.uppercase()
                     val curCoin = cachedBalances[baseLower] ?: cachedBalances[baseUpper] ?: 0.0
                     if (isBuy) {
-                        val cost = finalExecutedQty * execPrice
+                        val buyFeeRate = FeeSchedule.buyRate(exchangeName, quoteUpper, useMaker = isMakerOrder)
+                        val cost = finalExecutedQty * effectiveFillPrice * (1.0 + buyFeeRate)
                         val newTotalCoin = curCoin + finalExecutedQty
                         val newQuote = (currentQuote - cost).coerceAtLeast(0.0)
                         cachedBalances[quoteLower] = newQuote
@@ -566,9 +572,9 @@ class RealTradeExecutor(
                         val prevAvg = cachedAvg[pairKeyLower] ?: cachedAvg[pairKeyUpper]
                             ?: cachedAvg[baseLower] ?: cachedAvg[baseUpper] ?: 0.0
                         val newAvgPrice = if (curCoin > 0.0 && prevAvg > 0.0 && newTotalCoin > 0.0) {
-                            ((prevAvg * curCoin) + (execPrice * finalExecutedQty)) / newTotalCoin
+                            ((prevAvg * curCoin) + (effectiveFillPrice * finalExecutedQty)) / newTotalCoin
                         } else {
-                            execPrice
+                            effectiveFillPrice
                         }
                         cachedAvg[baseLower] = newAvgPrice
                         cachedAvg[baseUpper] = newAvgPrice
@@ -577,7 +583,8 @@ class RealTradeExecutor(
                         cachedAvg[pairKeyUpper] = newAvgPrice
                         prefs.saveRealAvgBuyPrices(cachedAvg, exchangeName)
                     } else {
-                        val proceeds = finalExecutedQty * execPrice
+                        val sellFeeRate = FeeSchedule.sellRate(exchangeName, quoteUpper, useMaker = isMakerOrder)
+                        val proceeds = finalExecutedQty * effectiveFillPrice * (1.0 - sellFeeRate)
                         val newQuote = currentQuote + proceeds
                         cachedBalances[quoteLower] = newQuote
                         cachedBalances[quoteUpper] = newQuote
@@ -590,7 +597,7 @@ class RealTradeExecutor(
                 onRealTradeSuccess?.invoke(
                     pair,
                     type,
-                    execPrice,
+                    effectiveFillPrice,
                     finalExecutedQty,
                     if (isBuy) autoLimitSellPrice1 else 0.0,
                     if (isBuy) autoLimitSellPrice2 else 0.0

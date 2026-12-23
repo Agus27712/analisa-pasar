@@ -87,7 +87,13 @@ data class SimulationWallet(
      * Menentukan saldo kas mana (IDR/USDT) yang dipakai saat koin tersebut dijual
      * dan bagaimana nilai asetnya diformat ($ vs Rp).
      */
-    val coinQuoteAssets: Map<String, String> = emptyMap()
+    val coinQuoteAssets: Map<String, String> = emptyMap(),
+    /**
+     * Tarif biaya beli aktual (pecahan, mis. `0.0021` = 0,21%) rata-rata tertimbang per koin.
+     * Dipakai saat SELL (MARKET maupun LIMIT/STOP) supaya PnL bersih mengikuti jenis order beli asli,
+     * bukan selalu menebak taker (market sell) atau selalu maker (limit sell).
+     */
+    val coinBuyFeeRates: Map<String, Double> = emptyMap()
 ) {
     fun getAvailableIdr(): Double = (idrBalance - lockedIdr).coerceAtLeast(0.0)
 
